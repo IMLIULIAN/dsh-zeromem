@@ -51,22 +51,41 @@
 
 ---
 
-## 安装
+## 安装与升级
 
-### 方式一：DSH CLI（推荐）
+### 方式一：DSH 内置插件市场 / 扩展管理器（推荐）
+打开 DeepSeek Harness **设置 → 插件（或插件市场）**，搜索 `@imliulian/dsh-zeromem`（或 `dsh-zeromem`）点击安装；如已安装旧版本，请在插件列表中点击**更新**（重复点击安装已存在的插件会提示 `already-installed`）。
+
+### 方式二：DSH CLI（Web / 桌面端）
 ```bash
-# 安装到 web 或 desktop profile
+# 1. Web profile 首次安装
 dsh plugin --profile web add @imliulian/dsh-zeromem
-```
 
-### 方式二：DSH 插件市场
-打开 DeepSeek Harness **设置 → 插件市场**，搜索 `@imliulian/dsh-zeromem`（或 `dsh-zeromem`）点击安装。
+# 2. 官方桌面端（Desktop）profile 安装
+# 推荐直接在桌面端「设置 → 插件」内安装；若用命令行，需使用桌面端自带的 dsh CLI
+# （先启动一次桌面端初始化 profile，彻底退出后再执行；独立 npm 版 dsh CLI 会拒绝操作 desktop profile）
+dsh plugin --profile desktop add @imliulian/dsh-zeromem
+
+# 3. 升级已安装版本（支持 web / desktop）
+dsh plugin --profile web update @imliulian/dsh-zeromem
+# 或显式安装最新 tag：
+dsh plugin --profile web add @imliulian/dsh-zeromem@latest
+```
 
 ### 本地开发与隔离测试
 ```bash
 # 建议使用独立测试 profile，避免与现有记忆插件冲突
 dsh plugin --profile zeromem-dev add link:/path/to/dsh-zeromem
 ```
+
+### 跨版本兼容与安装排障
+- **抗升级声明**：插件保持**零第三方运行依赖**与**零 `@deepseek-ai/*` 锁步依赖/peer 依赖**，声明宽容范围 `engines.dsh: ">=0.1.0-0"`，并兼容 DSH `0.1.x`、`0.2.2-rc.5` 及 `0.2.3+` 双代 WebServer 鉴权接口。
+- **Node.js 版本**：插件自身支持 `Node >= 22.19.0 || >= 24.0.0`；使用新版 DSH CLI 时请确保宿主满足对应 DSH 的 Node 要求（例如 DSH `0.2.2-rc.5` 要求 `Node >= 24.9.0`）。
+- **新发版被跳过 / 自动降级到旧版（`minimumReleaseAge`）**：若你的 profile 或全局 pnpm 配置了发布冷却期（如 `minimumReleaseAge: 10080`，即 7 天），刚发布的新版本会被 pnpm 跳过并静默安装旧版。可在对应 profile 目录的 `pnpm-workspace.yaml` 中将本包加入排除列表后重新执行安装/更新：
+  ```yaml
+  minimumReleaseAgeExclude:
+    - "@imliulian/dsh-zeromem"
+  ```
 
 ---
 

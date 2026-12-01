@@ -2,6 +2,21 @@
 
 All notable changes to `@imliulian/dsh-zeromem` will be documented in this file.
 
+## [0.2.2] - 2026-11-30
+
+### Fixed & Hardened
+- **Upgrade-Resilient DSH Compatibility Manifest (`package.json`, `tests/dsh_plugin.test.mjs`)**:
+  - Declared broad non-upper-bounded `engines.dsh: ">=0.1.0-0"` so both `dsh-app-boot` (`evaluatePluginCompatibility`) and third-party plugin markets (`dshmarket` `deriveHostCompatibility`) classify `@imliulian/dsh-zeromem` as explicitly `compatible` across DSH `0.1.0-rc.8` through `0.2.2-rc.5`, `0.2.3-alpha.x`, and `1.0.0+` without locking to any `@deepseek-ai/*` peer or runtime package.
+  - Added automated manifest contract tests enforcing broad `engines.dsh`, zero third-party runtime dependencies, zero `@deepseek-ai/*` lockstep dependencies/peers, zero install lifecycle build scripts (`pnpm >= 10` safe), valid `cordis.patch.yml`, normalized `bin` path, and `AGPL-3.0-only` / `IMLIULIAN` invariants.
+- **Dual-Generation DSH WebServer Auth Compatibility (`lib/web.mjs`)**:
+  - Explicitly declared `auth: "required"` on registered routes (ignored safely on DSH `<= 0.2.2-rc.5`, honored natively by `webserver/authorize` on DSH `>= 0.2.3-alpha.1`).
+  - Updated `createRequestGuard` and route handlers to accept the admitted `peer` passed as the 3rd handler argument on DSH `>= 0.2.3-alpha.1` (failing closed on disposed/invalid peers), retain `connection.requestRejection(req)` on DSH `<= 0.2.2-rc.5`, and automatically fall back to `connection.admit(req)` when `requestRejection` is removed and no `peer` argument is supplied.
+  - Added concrete non-wildcard `webServer.host` bind address authority alignment alongside loopback and `trustedHosts`.
+- **Fixed `rememberMinTurns` Threshold Logic in `agent/turn-stopping` (GitHub Issue #1, `lib/hooks.mjs`)**:
+  - Replaced `delta.length < cfg.rememberMinTurns * 2 && delta.length < 2` (which always degenerated to `< 2`, causing `rememberMinTurns > 1` to be ignored) with `delta.length < Math.max(2, (Number(cfg.rememberMinTurns) || 1) * 2)` and added unit tests covering multi-turn accumulation, cursor advancement, subagent skipping, and single-turn boundaries.
+- **Documentation (`README.zh.md`, `README.md`)**:
+  - Documented `--profile desktop` installation prerequisites (initialize once and fully quit Desktop before running CLI), upgrading existing installs vs `already-installed`, DSH Node.js requirements, and pnpm `minimumReleaseAge` cooldown troubleshooting (`minimumReleaseAgeExclude`).
+
 ## [0.2.1] - 2026-11-27
 
 ### Fixed & Improved

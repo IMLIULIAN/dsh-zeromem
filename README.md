@@ -51,21 +51,41 @@ Sharing the exact same engine logic and database contract with Python ZeroMem v0
 
 ---
 
-## Installation
+## Installation & Upgrades
 
-### Via DSH CLI
+### Option 1: DSH Plugin Manager / Plugin Market (Recommended)
+Open **Settings → Plugins** (or **Plugin Market**) in DeepSeek Harness, search for `@imliulian/dsh-zeromem` (or `dsh-zeromem`), and click **Install**. If an older version is already installed, use **Update** from the installed plugins list instead of re-installing (re-adding an already installed bundle triggers `already-installed`).
+
+### Option 2: DSH CLI (Web & Desktop Profiles)
 ```bash
-# Install into your web or desktop profile
+# 1. Install into the web profile
 dsh plugin --profile web add @imliulian/dsh-zeromem
-```
 
-### Via DSH Plugin Market
-Open **Settings → Plugin Market** in DeepSeek Harness, search `@imliulian/dsh-zeromem` (or `dsh-zeromem`), and click Install.
+# 2. Install into the official Desktop profile
+# Recommended: install directly from Desktop's Settings -> Plugins UI.
+# For CLI usage, use the `dsh` binary shipped with Desktop (launch Desktop once to initialize,
+# then fully quit it first; standalone npm `dsh` CLI refuses to mutate the desktop profile).
+dsh plugin --profile desktop add @imliulian/dsh-zeromem
+
+# 3. Upgrade an existing installation (web or desktop)
+dsh plugin --profile web update @imliulian/dsh-zeromem
+# Or explicitly pin latest:
+dsh plugin --profile web add @imliulian/dsh-zeromem@latest
+```
 
 ### Isolated Local Development / Testing
 ```bash
 dsh plugin --profile zeromem-dev add link:/path/to/dsh-zeromem
 ```
+
+### DSH Upgrade Compatibility & Troubleshooting
+- **Upgrade-Resilient Packaging**: `@imliulian/dsh-zeromem` ships with **zero third-party runtime dependencies**, **zero lockstep `@deepseek-ai/*` dependencies or peerDependencies**, a broad `engines.dsh: ">=0.1.0-0"` declaration, and dual-generation WebServer auth support across DSH `0.1.x`, `0.2.2-rc.5`, and `0.2.3+`.
+- **Node.js Runtime**: The plugin itself supports `Node >= 22.19.0 || >= 24.0.0`, while newer DSH CLI versions enforce their own minimum Node requirement (for example, DSH `0.2.2-rc.5` requires `Node >= 24.9.0`).
+- **Newly Released Version Skipped / Downgraded (`minimumReleaseAge`)**: If your profile or global pnpm config enables a release cooldown such as `minimumReleaseAge: 10080` (7 days), pnpm may silently skip a freshly published release and install an older version. Add `@imliulian/dsh-zeromem` to `minimumReleaseAgeExclude` in your profile's `pnpm-workspace.yaml` and re-run install/update:
+  ```yaml
+  minimumReleaseAgeExclude:
+    - "@imliulian/dsh-zeromem"
+  ```
 
 ---
 
