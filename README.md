@@ -31,7 +31,7 @@
    - **Lossless Soft-Eviction & SHA-256 Tamper-Checked Restore**: deleting a memory archives its facts, segments, supersession edges, and canonical SHA-256 fingerprint into the `evicted_records` side table; restoring verifies integrity before atomically rebuilding FTS5 indexes and lineage edges.
 
 4. **Read-Only Markdown Export & SQLite Online Safe Backup (Obsidian / Cloud-Drive Friendly)**
-   - **100% Read-Only Markdown Export** (`dsh-zeromem export --md` / `GET /dsh-zeromem/api/export.md` / `exportMarkdown()`): opens SQLite read-only (`PRAGMA query_only = ON`) with zero LLM calls, exporting to stdout, a single file (`-o`), or an Obsidian/Git per-namespace vault directory (`--dir` with `INDEX.md`) complete with YAML frontmatter, bound original evidence quotes, supersession links, and `until:` annotations.
+   - **100% Read-Only Markdown Export** (`dsh-zeromem export --md` / `GET /dsh-zeromem/api/export.md` / `exportMarkdown()`): opens SQLite read-only (`PRAGMA query_only = ON`) with zero LLM calls, exporting to stdout, a single file (`-o`), or an Obsidian/Git per-namespace vault directory (`--dir` with `INDEX.md`) complete with YAML frontmatter, bound original evidence quotes (verbatim duplicates folded by default; pass `--no-fold-verbatim` / `?fold_verbatim=0` to expand), supersession links, and `until:` annotations.
    - **WAL-Safe Online Backup** (`dsh-zeromem backup` / `POST /dsh-zeromem/api/backup` / `backupDatabase()`): uses Node's built-in `node:sqlite` Online Backup API to snapshot live WAL databases without locking writers, flattens snapshots to `journal_mode = DELETE` (zero `-wal`/`-shm` sidecars for OneDrive/iCloud/BaiduSyncdisk), verifies `PRAGMA integrity_check == ok`, and optionally writes `.sha256` checksums.
 
 5. **Flexible Dual Backend (Local Ollama ↔ OpenAI-Compatible API)**
@@ -130,7 +130,7 @@ As an optional convenience on top of the local memory engine, the plugin injects
 - Browse and search local facts, filter by namespace or event date range (`occurred_from` / `occurred_to`), inspect supersession badges (`替代 #N` / `已被 #M 替代`), expand bound original evidence, and highlight `[REDACTED]` tokens.
 - One-click **Export Markdown** (read-only `.md` download) and **Online Backup** (WAL-flattened snapshot in `~/.zeromem/backups/` with `.sha256`).
 - Manually write facts, soft-evict outdated entries (with recycle bin preview & SHA-256 restore), and clear expired `until:` records.
-- Switch Local Ollama / Cloud API live, test connectivity, and optionally toggle light/dark frosted-glass styling or custom wallpaper.
+- Switch Local Ollama / Cloud API live, test connectivity, toggle light/dark frosted-glass styling or custom wallpaper, and get **opt-in update prompts** (12h-throttled check with **Update Now / Later** 24h snooze; auto-runs `dsh plugin update` on Web/CLI profiles and safely guides DSH Desktop users to Settings -> Plugins -> Update; toggleable in Settings or via `ZEROMEM_NO_UPDATE_CHECK=1`).
 
 ---
 

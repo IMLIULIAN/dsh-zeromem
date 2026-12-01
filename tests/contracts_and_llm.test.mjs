@@ -7,10 +7,12 @@ import { test } from "node:test";
 
 import { ConfigManager } from "../lib/config.mjs";
 import {
+  FACT_ADMISSION_SYSTEM,
   FACT_EXTRACTION_SYSTEM,
   GENERIC_BEARER_WORDS,
   buildSegments,
   guardFact,
+  isEvidenceVerbatimInFact,
   parseJsonObject,
   redactCredentials,
   windowSegments,
@@ -111,8 +113,27 @@ test("credential redaction, bearer watermark, truncation salvage, and guardFact 
   assert.ok(wins.length >= 3);
   assert.equal(wins[1][0].id, wins[0][wins[0].length - 1].id);
 
-  // Chinese-first prompt rule & "| Involving:" tail stripping
+  // Chinese-first extraction guardrails, pure native SFT admission contract, verbatim check & tail stripping
   assert.ok(FACT_EXTRACTION_SYSTEM.includes("优先使用简体中文"));
+  assert.ok(FACT_EXTRACTION_SYSTEM.includes("NEVER expand acronyms"));
+  assert.ok(FACT_EXTRACTION_SYSTEM.includes("bare counts/metrics"));
+  assert.ok(FACT_EXTRACTION_SYSTEM.includes("never leave empty when named entities appear"));
+  assert.equal(FACT_ADMISSION_SYSTEM.includes("Language rule"), false);
+  assert.equal(FACT_ADMISSION_SYSTEM.includes("优先使用简体中文"), false);
+  assert.ok(FACT_ADMISSION_SYSTEM.startsWith("Review candidate facts against the supplied original evidence."));
+  assert.ok(FACT_ADMISSION_SYSTEM.endsWith("An absent role means no speaker role was supplied."));
+  assert.equal(
+    isEvidenceVerbatimInFact("AI 写出来的 WebWeb 前端代码", "AI 写出来的WebWeb前端代码"),
+    true
+  );
+  assert.equal(
+    isEvidenceVerbatimInFact("使用独立只读账号同步日志", "使用独立只读账号同步日志。"),
+    true
+  );
+  assert.equal(
+    isEvidenceVerbatimInFact("使用独立只读账号同步日志", "使用独立只读账号同步日志，且每日凌晨 3 点轮转。"),
+    false
+  );
   const tailTest = guardFact(
     { text: "系统默认启用亮色毛玻璃风格。 | Involving: user, assistant", type: "world", evidence: ["s0"] },
     segMap

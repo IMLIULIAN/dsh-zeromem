@@ -2,7 +2,7 @@
 /**
  * Zero-dependency CLI for @imliulian/dsh-zeromem:
  *   dsh-zeromem search <query> [--db PATH] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--hide-superseded] [--limit N] [--json]
- *   dsh-zeromem export --md [--db PATH] [-o FILE | --dir DIR] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--as-of DATE] [--hide-superseded] [--include-evicted] [--no-frontmatter] [--json]
+ *   dsh-zeromem export --md [--db PATH] [-o FILE | --dir DIR] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--as-of DATE] [--hide-superseded] [--include-evicted] [--no-frontmatter] [--no-fold-verbatim] [--json]
  *   dsh-zeromem backup [OUT] [--db PATH] [-o OUT] [--overwrite] [--no-verify] [--sha256] [--json]
  *   dsh-zeromem stats [--db PATH] [--ns NS] [--json]
  */
@@ -16,7 +16,7 @@ function printHelp() {
 
 Usage:
   dsh-zeromem search [query] [--db PATH] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--hide-superseded] [--limit N] [--json]
-  dsh-zeromem export --md [--db PATH] [-o FILE | --dir DIR] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--as-of DATE] [--hide-superseded] [--include-evicted] [--no-frontmatter] [--json]
+  dsh-zeromem export --md [--db PATH] [-o FILE | --dir DIR] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--as-of DATE] [--hide-superseded] [--include-evicted] [--no-frontmatter] [--no-fold-verbatim] [--json]
   dsh-zeromem backup [OUT] [--db PATH] [-o OUT] [--overwrite] [--no-verify] [--sha256] [--json]
   dsh-zeromem stats [--db PATH] [--ns NS] [--json]
 `);
@@ -135,6 +135,7 @@ export async function runCli(argv = process.argv.slice(2)) {
       includeSuperseded: !flags["--hide-superseded"],
       includeEvicted: Boolean(flags["--include-evicted"]),
       frontmatter: !flags["--no-frontmatter"],
+      foldVerbatim: !flags["--no-fold-verbatim"],
     });
     if (res.mode === "stdout" && !asJson) {
       process.stdout.write(res.markdown || "");

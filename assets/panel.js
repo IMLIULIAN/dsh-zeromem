@@ -910,6 +910,34 @@
       details.zm-help summary { cursor: pointer; color: var(--zm-text-2); font-weight: 600; }
       details.zm-help code { background: var(--zm-accent-soft); padding: 1px 5px; border-radius: 5px; color: var(--zm-accent); font-size: 10.5px; }
 
+      /* Non-intrusive Floating Update Prompt Card */
+      .zm-upd-pop {
+        position: fixed; right: 18px; bottom: 74px; z-index: 2147483645;
+        width: min(312px, calc(100vw - 24px)); border-radius: 16px; padding: 12px 13px;
+        background: var(--zm-surface-strong); border: 1px solid var(--zm-surface-border);
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        display: none; flex-direction: column; gap: 8px;
+        color: var(--zm-text); font-family: inherit;
+      }
+      .zm-upd-pop.show { display: flex; animation: zm-pane-in 0.2s var(--zm-ease); }
+      .zm-upd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .zm-upd-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--zm-text); }
+      .zm-upd-sub { font-size: 11px; color: var(--zm-muted); line-height: 1.45; }
+      .zm-upd-detail {
+        display: none; flex-direction: column; gap: 6px;
+        padding: 8px 9px; border-radius: 10px; background: var(--zm-input-bg); border: 1px solid var(--zm-divider);
+        font-size: 11px; color: var(--zm-text-2); line-height: 1.45;
+      }
+      .zm-upd-detail.show { display: flex; }
+      .zm-upd-cmd {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        padding: 5px 7px; border-radius: 8px; background: var(--zm-surface); border: 1px solid var(--zm-input-border);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px;
+        color: var(--zm-accent); overflow-x: auto; white-space: nowrap;
+      }
+      .zm-upd-foot { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+
       @media (prefers-reduced-motion: reduce) {
         .zm-pill-ring::before, .zm-pill-aura::before, .zm-orb-ring::before, .zm-orb-aura::before { animation-duration: 12s; }
         .zm-ripple { display: none; }
@@ -926,6 +954,26 @@
         <span class="zm-pill-label" id="zmPillLabel">零忆</span>
         <span class="zm-pill-cnt" id="zmPillCnt">0</span>
       </button>
+    </div>
+
+    <!-- Opt-in Floating Update Prompt Card -->
+    <div class="zm-upd-pop" id="zmUpdatePop" role="dialog" aria-label="ZeroMem 发现新版本">
+      <div class="zm-upd-head">
+        <span class="zm-upd-title">${ICONS.download}<span id="zmUpdateTitle">发现新版本</span></span>
+        <button class="zm-icon-btn square" id="zmUpdateCloseBtn" type="button" aria-label="下次再说" title="下次再说">${ICONS.close}</button>
+      </div>
+      <div class="zm-upd-sub" id="zmUpdateSub"></div>
+      <div class="zm-upd-detail" id="zmUpdateDetail">
+        <div id="zmUpdateDetailMsg"></div>
+        <div class="zm-upd-cmd" id="zmUpdateCmdWrap" style="display:none;">
+          <span id="zmUpdateCmdText"></span>
+          <button class="zm-icon-btn" id="zmUpdateCopyBtn" type="button" style="height:22px;padding:0 7px;font-size:10.5px;">复制</button>
+        </div>
+      </div>
+      <div class="zm-upd-foot">
+        <button class="zm-icon-btn" id="zmUpdateLaterBtn" type="button">下次再说</button>
+        <button class="zm-icon-btn primary" id="zmUpdateApplyBtn" type="button">${ICONS.download}<span>立即更新</span></button>
+      </div>
     </div>
 
     <div class="zm-backdrop" id="zmBackdrop"></div>
@@ -1137,10 +1185,14 @@
               <label class="zm-switch" title="带 until:YYYY-MM-DD 过期记忆自动后移"><span>时效后移</span><input type="checkbox" id="zmCfgUntil" /></label>
               <label class="zm-switch" title="检索按头名 0.35 相对分数动态保留 2-8 条"><span>动态 2-8</span><input type="checkbox" id="zmCfgAdaptive" /></label>
               <label class="zm-switch" title="按当前工作目录自动隔离命名空间"><span>按项目分库</span><input type="checkbox" id="zmCfgWsNs" /></label>
+              <label class="zm-switch" title="启动时静默检查新版本并弹窗询问是否更新"><span>自动查更新</span><input type="checkbox" id="zmCfgAutoUpdate" /></label>
             </div>
 
             <div class="zm-bar" style="justify-content:space-between;">
-              <button class="zm-icon-btn" id="zmTestBtn" type="button">${ICONS.bolt}<span>测试连接</span></button>
+              <div style="display:flex;gap:6px;">
+                <button class="zm-icon-btn" id="zmTestBtn" type="button">${ICONS.bolt}<span>测试连接</span></button>
+                <button class="zm-icon-btn" id="zmCheckUpdateBtn" type="button" title="检查是否有新版本">${ICONS.download}<span>查更新</span></button>
+              </div>
               <button class="zm-icon-btn primary" id="zmSaveCfgBtn" type="button">${ICONS.check}<span>保存配置</span></button>
             </div>
 
@@ -1632,6 +1684,7 @@
     $("zmCfgUntil").checked = Boolean(cfg.untilExpiry);
     $("zmCfgAdaptive").checked = Boolean(cfg.adaptive);
     $("zmCfgWsNs").checked = cfg.namespaceMode !== "fixed";
+    $("zmCfgAutoUpdate").checked = cfg.autoUpdateCheck !== false;
     $("zmAddVerify").checked = Boolean(cfg.verify);
     $("zmDbPathText").textContent = cfg.dbPath || "~/.zeromem/memory.db";
 
@@ -2503,6 +2556,7 @@
       untilExpiry: $("zmCfgUntil").checked,
       adaptive: $("zmCfgAdaptive").checked,
       namespaceMode: $("zmCfgWsNs").checked ? "workspace" : "fixed",
+      autoUpdateCheck: $("zmCfgAutoUpdate").checked,
       uiTheme: state.theme,
     };
   }
@@ -2964,6 +3018,147 @@
     });
   });
 
+  // --- Opt-in Auto-Update Prompt (Scheme 1) ---
+  let pendingUpdateInfo = null;
+
+  function hideUpdatePopover() {
+    $("zmUpdatePop").classList.remove("show");
+  }
+
+  function renderUpdatePopover(info) {
+    pendingUpdateInfo = info;
+    const pop = $("zmUpdatePop");
+    const detail = $("zmUpdateDetail");
+    const detailMsg = $("zmUpdateDetailMsg");
+    const cmdWrap = $("zmUpdateCmdWrap");
+    const cmdText = $("zmUpdateCmdText");
+    const applyBtn = $("zmUpdateApplyBtn");
+    const laterBtn = $("zmUpdateLaterBtn");
+
+    $("zmUpdateTitle").textContent = `零忆新版本 v${info.latest_version}`;
+    $("zmUpdateSub").textContent = `当前 v${info.current_version} → 最新 v${info.latest_version}，是否更新？（记忆库不受影响）`;
+    detail.classList.remove("show");
+    detailMsg.textContent = "";
+    cmdWrap.style.display = "none";
+    cmdText.textContent = info.command || "";
+    applyBtn.disabled = false;
+    applyBtn.style.display = "inline-flex";
+    applyBtn.innerHTML = `${ICONS.download}<span>立即更新</span>`;
+    laterBtn.disabled = false;
+    laterBtn.textContent = "下次再说";
+    pop.classList.add("show");
+  }
+
+  async function checkPluginUpdate(force = false) {
+    try {
+      const qs = force ? "?force=1" : "";
+      const data = await api(`/update/check${qs}`);
+      const info = data?.update;
+      if (!info) return;
+      if (info.should_prompt) {
+        renderUpdatePopover(info);
+      } else if (force) {
+        if (info.status === "offline") {
+          showToast(`检查更新失败：${info.error || "网络不可用"}`, false);
+        } else {
+          showToast(`当前已是最新版本 v${info.current_version}`);
+        }
+      }
+    } catch (err) {
+      if (force) showToast(`检查更新失败：${err.message}`, false);
+    }
+  }
+
+  async function snoozePendingUpdate() {
+    const ver = pendingUpdateInfo?.latest_version || "";
+    hideUpdatePopover();
+    if (!ver) return;
+    try {
+      await api("/update/snooze", {
+        method: "POST",
+        body: JSON.stringify({ version: ver, hours: 24 }),
+      });
+    } catch {
+      // fail-open
+    }
+  }
+
+  $("zmUpdateLaterBtn").addEventListener("click", snoozePendingUpdate);
+  $("zmUpdateCloseBtn").addEventListener("click", snoozePendingUpdate);
+
+  $("zmUpdateCopyBtn").addEventListener("click", async () => {
+    const cmd = $("zmUpdateCmdText").textContent || "";
+    if (!cmd) return;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      showToast("更新命令已复制");
+    } catch {
+      showToast("请手动选中命令复制", false);
+    }
+  });
+
+  $("zmUpdateApplyBtn").addEventListener("click", async () => {
+    if (!pendingUpdateInfo) return;
+    const applyBtn = $("zmUpdateApplyBtn");
+    const laterBtn = $("zmUpdateLaterBtn");
+    const detail = $("zmUpdateDetail");
+    const detailMsg = $("zmUpdateDetailMsg");
+    const cmdWrap = $("zmUpdateCmdWrap");
+    const cmdText = $("zmUpdateCmdText");
+
+    applyBtn.disabled = true;
+    laterBtn.disabled = true;
+    applyBtn.innerHTML = `${ICONS.download}<span>更新中…</span>`;
+    detail.classList.add("show");
+    detailMsg.textContent = pendingUpdateInfo.can_auto_update
+      ? "正在后台调用 DSH 插件管理器更新，请稍候…"
+      : "正在获取更新指引…";
+
+    try {
+      const data = await api("/update/apply", {
+        method: "POST",
+        body: JSON.stringify({ version: pendingUpdateInfo.latest_version }),
+      });
+      const r = data?.result || {};
+      if (r.ok) {
+        detailMsg.textContent = r.message || `已更新至 v${pendingUpdateInfo.latest_version}，重启 DSH 后生效。`;
+        cmdWrap.style.display = "none";
+        applyBtn.style.display = "none";
+        laterBtn.disabled = false;
+        laterBtn.textContent = "知道了";
+        showToast(r.message || "更新完成，重启 DSH 后生效");
+      } else {
+        detailMsg.textContent = r.guidance || r.message || "请在 DSH「设置 → 插件」点击更新。";
+        if (r.command) {
+          cmdText.textContent = r.command;
+          cmdWrap.style.display = "flex";
+        }
+        applyBtn.style.display = "none";
+        laterBtn.disabled = false;
+        laterBtn.textContent = "下次再说";
+      }
+    } catch (err) {
+      detailMsg.textContent = `更新失败：${err.message}`;
+      if (pendingUpdateInfo.command) {
+        cmdText.textContent = pendingUpdateInfo.command;
+        cmdWrap.style.display = "flex";
+      }
+      applyBtn.disabled = false;
+      applyBtn.innerHTML = `${ICONS.download}<span>重试</span>`;
+      laterBtn.disabled = false;
+    }
+  });
+
+  $("zmCheckUpdateBtn").addEventListener("click", async () => {
+    const btn = $("zmCheckUpdateBtn");
+    btn.disabled = true;
+    try {
+      await checkPluginUpdate(true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   function mount() {
     if (!document.body) {
       document.addEventListener("DOMContentLoaded", mount, { once: true });
@@ -2977,6 +3172,9 @@
     connectEvents();
     // Run automatic detection immediately on mount so first-time users see one-click setup guidance
     refreshStatus(false);
+    setTimeout(() => {
+      void checkPluginUpdate(false);
+    }, 2200);
     setInterval(() => {
       if (!state.open && !state.setupState?.active) refreshStatus(true);
     }, 30_000);

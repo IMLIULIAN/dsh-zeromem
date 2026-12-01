@@ -456,8 +456,10 @@ test("occurred_from/to filtering, conservative date backfill, and DSH tool/Web A
   }
 });
 
-test("read-only Markdown export (file, Obsidian dir, CLI stdout) leaves source DB byte-identical", () => {
+test("read-only Markdown export (file, Obsidian dir, CLI stdout) leaves source DB byte-identical", async () => {
   const dir = makeTempDir("zeromem_exp_");
+  const prevCfg = process.env.ZEROMEM_DSH_CONFIG;
+  process.env.ZEROMEM_DSH_CONFIG = path.join(dir, "dsh-zeromem.json");
   try {
     const dbPath = path.join(dir, "export.db");
     const store = new SQLiteMemoryStore(dbPath);
@@ -537,6 +539,8 @@ test("read-only Markdown export (file, Obsidian dir, CLI stdout) leaves source D
     assert.equal(resFile.facts_exported, 3);
     assert.equal(resFile.superseded_facts, 1);
     assert.equal(resFile.expired_facts, 1);
+    assert.equal(resFile.fold_verbatim, true);
+    assert.equal(resFile.verbatim_evidence_folded, 1);
     const md = fs.readFileSync(singleMd, "utf8");
     assert.ok(md.includes('generator: "ZeroMem"'));
     assert.ok(md.includes("`替代 #1`"));
@@ -544,11 +548,21 @@ test("read-only Markdown export (file, Obsidian dir, CLI stdout) leaves source D
     assert.ok(md.includes("已过期（until 2025-12-31）"));
     assert.ok(md.includes("> **原文证据 (`s0` · `user`)**: 2025-08-01 初版端口 8080"));
     assert.ok(md.includes("> **原文证据 (`s0`)**: 2026-02-01 端口改为 9090"));
+    assert.ok(md.includes("> **原文证据 (`s0`)**: *（与上方事实正文一致）*"));
+    assert.equal(md.includes("> **原文证据 (`s0`)**: 使用独立只读账号同步日志。"), false);
+
+    // 1b. Disabling foldVerbatim expands full verbatim evidence
+    const rawMdRes = exportMarkdown({ dbPath, asOf: "2026-05-01", foldVerbatim: false });
+    assert.equal(rawMdRes.fold_verbatim, false);
+    assert.equal(rawMdRes.verbatim_evidence_folded, 0);
+    assert.ok(rawMdRes.markdown.includes("> **原文证据 (`s0`)**: 使用独立只读账号同步日志。"));
 
     // 2. Obsidian/Git per-namespace directory export
     const vaultDir = path.join(dir, "vault");
     const resDir = exportMarkdown({ dbPath, outputDir: vaultDir, asOf: "2026-05-01" });
     assert.equal(resDir.mode, "directory");
+    assert.equal(resDir.fold_verbatim, true);
+    assert.equal(resDir.verbatim_evidence_folded, 1);
     assert.ok(fs.existsSync(path.join(vaultDir, "INDEX.md")));
     assert.ok(fs.existsSync(path.join(vaultDir, "project_alpha.md")));
     assert.ok(fs.existsSync(path.join(vaultDir, "ops_sec.md")));
@@ -556,7 +570,7 @@ test("read-only Markdown export (file, Obsidian dir, CLI stdout) leaves source D
     assert.ok(idxTxt.includes("[project:alpha](./project_alpha.md)"));
     assert.ok(idxTxt.includes("[ops/sec](./ops_sec.md)"));
 
-    // 3. CLI export stdout + date slice
+    // 3. CLI export stdout + date slice + --no-fold-verbatim
     const cliBin = path.resolve("bin/dsh-zeromem.mjs");
     const stdoutMd = execFileSync(
       process.execPath,
@@ -566,9 +580,28 @@ test("read-only Markdown export (file, Obsidian dir, CLI stdout) leaves source D
     assert.ok(stdoutMd.includes("正式服务端口迁移为 9090"));
     assert.equal(stdoutMd.includes("初版服务端口为 8080"), false);
 
+    const cliUnfolded = execFileSync(
+      process.execPath,
+      [cliBin, "export", "--md", "--db", dbPath, "--ns", "ops/sec", "--no-fold-verbatim"],
+      { encoding: "utf8" }
+    );
+    assert.ok(cliUnfolded.includes("> **原文证据 (`s0`)**: 使用独立只读账号同步日志。"));
+
+    // 4. Web route /dsh-zeromem/api/export.md fold_verbatim toggle
+    const host = createMockCordisHost();
+    apply(host.root, { dbPath, ollamaUrl: "http://127.0.0.1:1" });
+    const webFolded = await host.invokeRoute("/dsh-zeromem/api/export.md?ns=ops%2Fsec");
+    assert.equal(webFolded.statusCode, 200);
+    assert.ok(webFolded.body.includes("> **原文证据 (`s0`)**: *（与上方事实正文一致）*"));
+    const webUnfolded = await host.invokeRoute("/dsh-zeromem/api/export.md?ns=ops%2Fsec&fold_verbatim=0");
+    assert.equal(webUnfolded.statusCode, 200);
+    assert.ok(webUnfolded.body.includes("> **原文证据 (`s0`)**: 使用独立只读账号同步日志。"));
+
     // Source DB untouched byte-for-byte
     assert.equal(Buffer.compare(fs.readFileSync(dbPath), beforeBytes), 0);
   } finally {
+    if (prevCfg === undefined) delete process.env.ZEROMEM_DSH_CONFIG;
+    else process.env.ZEROMEM_DSH_CONFIG = prevCfg;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,6 @@
 {
   "name": "@imliulian/dsh-zeromem",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "ZeroMem (零忆) local evidence-grounded memory system for DeepSeek Harness — single-file node:sqlite + CJK/EN FTS5 (<1ms recall), timeline supersession & date-range filtering, read-only Markdown export, SQLite Online Backup, pre-write admission verification, credential redaction, until: expiry, SHA-256 lossless restore, local Ollama & OpenAI-compatible API support.",
   "license": "AGPL-3.0-only",
   "author": "IMLIULIAN (ZeroZoneX)",
@@ -58,6 +58,6 @@
   },
   "scripts": {
     "check": "node --check assets/panel.js && node --check bin/dsh-zeromem.mjs",
-    "test": "node --test tests/contracts_and_llm.test.mjs tests/dsh_plugin.test.mjs tests/store_and_expiry.test.mjs tests/timeline_and_portability.test.mjs"
+    "test": "node --test tests/contracts_and_llm.test.mjs tests/dsh_plugin.test.mjs tests/store_and_expiry.test.mjs tests/timeline_and_portability.test.mjs tests/updater.test.mjs"
   }
 }

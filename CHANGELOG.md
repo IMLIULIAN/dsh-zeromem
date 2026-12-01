@@ -2,6 +2,24 @@
 
 All notable changes to `@imliulian/dsh-zeromem` will be documented in this file.
 
+## [0.2.3] - 2026-12-01
+
+### Added
+- **Opt-In Auto-Update Prompt & Scheme 1 Upgrade (`lib/updater.mjs`, `lib/config.mjs`, `lib/web.mjs`, `assets/panel.js`)**:
+  - Added silent 12h-throttled npm `latest` stable version checking (strict `X.Y.Z` validation, zero user telemetry, fails silently offline; controllable via Settings toggle `autoUpdateCheck` or `ZEROMEM_NO_UPDATE_CHECK=1`) and authenticated routes `/dsh-zeromem/api/update/{check,snooze,apply}`.
+  - Added a non-intrusive floating frosted-glass update prompt card (**立即更新** / **下次再说** with 24h snooze persisted beside plugin config) plus a manual **查更新** button in Settings.
+  - Upgrade-resilient Scheme 1 execution: automatically runs `dsh plugin --profile <name> update @imliulian/dsh-zeromem` on non-desktop CLI/Web profiles (with `minimumReleaseAgeExclude` hint detection); on DSH Desktop (`desktop` profile) or local `link:` dev repos, never touches pnpm hardlinks and instead guides users to **设置 → 插件 → 更新** with a 1-click copyable update command.
+
+### Improved & Fixed
+- **Hardened Extraction Contract (`lib/contracts.mjs`)**:
+  - Strengthened `FACT_EXTRACTION_SYSTEM` (now synchronized with Python `zeromem` v0.2.2) to require non-empty grounded `entities` (`1-6` named projects, tools, organizations, people, products, or technical terms explicitly present in the source), forbid unstated external acronym expansions, preserve bare counts/metrics without guessing unstated units, and preserve multi-point capabilities/use cases.
+  - Extended `isEvidenceVerbatimInFact` with trailing sentence-punctuation tolerance.
+- **Pure Native SFT Admission Alignment (`lib/contracts.mjs`)**:
+  - Restored `FACT_ADMISSION_SYSTEM` to the exact 1,480-character pure native SFT English contract shared with Python `zeromem` v0.2.2, preventing prompt-distribution drift on local 4B admission models.
+- **Verbatim Evidence Folding & Byte-Identical Web Read-Only Export (`lib/portability.mjs`, `lib/memory.mjs`, `lib/web.mjs`, `bin/dsh-zeromem.mjs`)**:
+  - `exportMarkdown`, `GET /dsh-zeromem/api/export.md`, and `dsh-zeromem export --md` now default to `foldVerbatim: true`, folding duplicate verbatim `原文证据` blocks into `*（与上方事实正文一致）*` while preserving segment ID / speaker role traceability; pass `?fold_verbatim=0`, `--no-fold-verbatim`, or `{ foldVerbatim: false }` to expand full quotes.
+  - Fixed `ZeroMemEngine.exportMarkdown()` so existing SQLite databases are passed directly to read-only `exportMarkdown()` without triggering a read-write `getStore()` open, keeping the source database byte-identical even via the Web API.
+
 ## [0.2.2] - 2026-11-30
 
 ### Fixed & Hardened

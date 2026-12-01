@@ -31,7 +31,7 @@
    - **无损软淘汰 + `SHA-256` 防篡改原子恢复**：删除的记忆连同原文片段、替代链边与规范化 `SHA-256` 指纹一并归档至同库 `evicted_records` 边表；恢复时先做完整性校验，再原子写回并重建 FTS5 索引与演化边表。
 
 4. **只读 Markdown 导出与 SQLite 在线安全备份（适配 Obsidian / Git / 网盘）**
-   - **100% 只读 Markdown 导出**（`dsh-zeromem export --md` / `GET /dsh-zeromem/api/export.md` / `exportMarkdown()`）：只读模式打开数据库（`PRAGMA query_only = ON`），零 LLM 调用，支持标准输出、单文件（`-o`）及按空间拆分的 Obsidian/Git 目录（`--dir`，附 `INDEX.md`），保留 YAML frontmatter、原文引用块、替代链与 `until:` 过期标注。
+   - **100% 只读 Markdown 导出**（`dsh-zeromem export --md` / `GET /dsh-zeromem/api/export.md` / `exportMarkdown()`）：只读模式打开数据库（`PRAGMA query_only = ON`），零 LLM 调用，支持标准输出、单文件（`-o`）及按空间拆分的 Obsidian/Git 目录（`--dir`，附 `INDEX.md`），保留 YAML frontmatter、原文引用块（默认折叠同文重复证据，可用 `--no-fold-verbatim` / `?fold_verbatim=0` 展开）、替代链与 `until:` 过期标注。
    - **WAL 安全在线热备**（`dsh-zeromem backup` / `POST /dsh-zeromem/api/backup` / `backupDatabase()`）：直接调用 Node 内置 `node:sqlite` Online Backup API，不阻塞并发读写，自动将快照拍平为 `journal_mode = DELETE`（无 `-wal`/`-shm` 伴生文件，安全适配 OneDrive/百度网盘/iCloud），内置 `PRAGMA integrity_check` 与可选 `.sha256` 校验文件。
 
 5. **本地模型 ↔ 云端 API 自由切换（无独显也能用）**
@@ -130,7 +130,7 @@ ollama pull hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q4_K_M
 - 快速检索、按空间或事件日期区间筛选、查看替代链徽章（`替代 #N` / `已被 #M 替代`）、点击记忆展开原始绑定证据、高亮查看 `[REDACTED]` 脱敏标记。
 - 一键**导出只读 Markdown（`.md`）**与**在线安全备份**（自动生成拍平 WAL 的单文件快照及 `.sha256` 至 `~/.zeromem/backups/`）。
 - 手动写入记忆、软淘汰至回收站、按批次预览与 `SHA-256` 校验一键恢复、一键清理已过期 `until:` 记忆。
-- 实时切换本地 Ollama / 云端 API、一键测试连接，附带亮/暗毛玻璃主题与自定义壁纸等轻量交互体验。
+- 实时切换本地 Ollama / 云端 API、一键测试连接，附带亮/暗毛玻璃主题、自定义壁纸与**启动静默查更新轻弹窗**（发现新版本询问「立即更新 / 下次再说」，Web/CLI profile 支持自动更新，桌面端安全引导至「设置 → 插件 → 更新」，可在设置页或 `ZEROMEM_NO_UPDATE_CHECK=1` 关闭）。
 
 ---
 
