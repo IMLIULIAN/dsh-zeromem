@@ -2,6 +2,22 @@
 
 All notable changes to `@imliulian/dsh-zeromem` will be documented in this file.
 
+## [0.2.4] - 2026-12-01
+
+### Added
+- **Auto-Loop Observability Strip & Live SSE Runtime Updates (`assets/panel.js`, `lib/hooks.mjs`, `lib/memory.mjs`, `lib/web.mjs`)**:
+  - Extended `runtimeMetrics` with `lastRecallAt`, `lastRecallHits`, `lastAutoRememberFacts`, and `lastAutoRememberError` (auto-cleared on subsequent successful extraction), streamed live to the workbench over `/dsh-zeromem/api/events` SSE `activity` events via `notifyRuntimeUpdate()`.
+  - Added a compact frosted-glass observability strip beneath the Memories metadata row showing live **召回 N** (`zmAutoRecallChip`) and **沉淀 N** (`zmAutoRememberChip`) status pills (click to open Settings; hover tooltips report last trigger time, hit/fact counts, and where DSH renders collapsed `plugin:zeromem` context injections).
+  - Surfaces an unobtrusive amber **沉淀受阻** warning badge with a dismissible 1-line error note and quick **去设置** shortcut whenever background fail-open extraction fails (e.g., Ollama offline or unconfigured API), automatically clearing once extraction succeeds.
+
+### Fixed
+- **Preserve Host/Sibling `agent/pre-step` Decision Fields (`lib/hooks.mjs`)**:
+  - Updated `preStep` to return `{ ...decision, kind: "enter", messages: [...] }` so upstream/sibling fields on `decision` (such as `startsRequestSeries`) are never dropped when injecting recalled memory context.
+- **Settings `autoUpdateCheck` Checkbox Hydration (`lib/config.mjs`)**:
+  - Included `autoUpdateCheck` in `publicConfig()` so the Settings toggle accurately reflects persisted user preference on reload.
+- **Regression Coverage (`tests/dsh_plugin.test.mjs`)**:
+  - Added regression tests covering `startsRequestSeries` preservation, `autoUpdateCheck` persistence/hydration, observability UI elements, and fail-open auto-remember error tracking / recovery SSE updates.
+
 ## [0.2.3] - 2026-12-01
 
 ### Added

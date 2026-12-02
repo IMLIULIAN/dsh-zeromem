@@ -647,6 +647,44 @@
       .zm-textarea { min-height: 86px; padding: 9px 11px; resize: vertical; line-height: 1.5; }
       .zm-meta-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--zm-muted); padding: 0 2px; }
 
+      /* Compact Auto-Loop Observability Strip (Recall / Remember + Fail-Open Error Hint) */
+      .zm-auto-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+        padding: 0 1px;
+      }
+      .zm-auto-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+      .zm-auto-chip {
+        position: relative; overflow: hidden;
+        display: inline-flex; align-items: center; gap: 4.5px; height: 23px; padding: 0 8.5px;
+        border-radius: 999px; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+        background: var(--zm-surface); border: 1px solid var(--zm-divider); color: var(--zm-text-2);
+        cursor: pointer; white-space: nowrap;
+        transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.2s var(--zm-spring);
+      }
+      .zm-auto-chip svg { width: 12px; height: 12px; flex: none; opacity: 0.85; }
+      .zm-auto-chip:hover { border-color: var(--zm-accent-border); background: var(--zm-surface-strong); color: var(--zm-text); }
+      .zm-auto-chip:active { transform: scale(0.95); transition-duration: 0.08s; }
+      .zm-auto-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--zm-muted); }
+      .zm-auto-chip.is-on .zm-auto-dot { background: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18); }
+      .zm-auto-chip.is-off { opacity: 0.66; }
+      .zm-auto-chip.is-hit {
+        background: var(--zm-accent-soft); border-color: var(--zm-accent-border); color: var(--zm-accent);
+      }
+      .zm-auto-chip.is-warn {
+        background: var(--zm-exp-bg); border-color: var(--zm-exp-border); color: var(--zm-exp-text);
+      }
+      .zm-auto-chip.is-warn:hover { filter: brightness(1.04); border-color: var(--zm-exp-border); color: var(--zm-exp-text); }
+      .zm-auto-err-note {
+        display: none; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 7px 9px; border-radius: 11px; font-size: 11.5px; line-height: 1.45;
+        background: var(--zm-exp-bg); border: 1px solid var(--zm-exp-border); color: var(--zm-exp-text);
+      }
+      .zm-auto-err-note.show { display: flex; animation: zm-pane-in 0.2s var(--zm-ease); }
+      .zm-auto-err-msg { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+      .zm-auto-err-acts { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+      .zm-auto-err-acts .zm-icon-btn { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 8px; }
+      .zm-auto-err-acts .zm-icon-btn.square { width: 24px; min-width: 24px; padding: 0; }
+
       /* Smooth Accordion Quick Add */
       .zm-add-wrap {
         display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -10px;
@@ -1072,6 +1110,26 @@
               <span id="zmSearchMeta">就绪</span>
               <span id="zmStatsMeta"></span>
             </div>
+            <div class="zm-auto-bar" id="zmAutoBar" aria-label="自动钩子运行状态">
+              <div class="zm-auto-group">
+                <button class="zm-auto-chip is-on" id="zmAutoRecallChip" type="button" aria-label="自动召回状态" title="发消息前自动检索并注入相关上下文（点击前往设置）">
+                  <span class="zm-auto-dot" aria-hidden="true"></span>${ICONS.bolt}<span id="zmAutoRecallText">召回 0</span>
+                </button>
+                <button class="zm-auto-chip is-on" id="zmAutoRememberChip" type="button" aria-label="自动沉淀状态" title="每轮对话结束后后台自动提取 Fact（点击前往设置）">
+                  <span class="zm-auto-dot" aria-hidden="true"></span>${ICONS.brain}<span id="zmAutoRememberText">沉淀 0</span>
+                </button>
+              </div>
+              <button class="zm-auto-chip is-warn" id="zmAutoErrChip" type="button" style="display:none;" aria-label="查看自动沉淀异常详情" title="后台自动沉淀遇到异常，点击查看原因">
+                <span id="zmAutoErrChipText">沉淀受阻</span>
+              </button>
+            </div>
+            <div class="zm-auto-err-note" id="zmAutoErrNote" role="status" aria-live="polite">
+              <span class="zm-auto-err-msg" id="zmAutoErrMsg"></span>
+              <div class="zm-auto-err-acts">
+                <button class="zm-icon-btn" id="zmAutoErrGoCfg" type="button" title="打开设置配置模型或 API"><span>去设置</span></button>
+                <button class="zm-icon-btn square" id="zmAutoErrClose" type="button" aria-label="收起提示" title="收起提示">${ICONS.close}</button>
+              </div>
+            </div>
             <div id="zmList" style="display:flex;flex-direction:column;gap:8px;"></div>
           </section>
 
@@ -1255,6 +1313,8 @@
     lastModeLabel: "加载中",
     serverActivity: { busy: false, phase: "idle", label: "" },
     setupState: { active: false, status: "idle", percent: null },
+    runtimeMetrics: null,
+    dismissedAutoErr: "",
     uiBusyCount: 0,
     uiBusyLabel: "",
     evicting: false,
@@ -1264,7 +1324,7 @@
 
   // Tactile glass ripple on pointerdown across interactive elements
   shadow.addEventListener("pointerdown", (e) => {
-    const target = e.target?.closest?.(".zm-icon-btn, .zm-tab, .zm-pcard, .zm-chip, .zm-theme-opt, .zm-bg-drop, .zm-pill, .zm-ns-trigger, .zm-ns-opt, .zm-ver-card");
+    const target = e.target?.closest?.(".zm-icon-btn, .zm-tab, .zm-pcard, .zm-chip, .zm-theme-opt, .zm-bg-drop, .zm-pill, .zm-ns-trigger, .zm-ns-opt, .zm-ver-card, .zm-auto-chip");
     if (!target || target.disabled) return;
     const rect = target.getBoundingClientRect();
     const size = Math.max(rect.width, rect.height) * 2.1;
@@ -1346,6 +1406,60 @@
     } else {
       el.classList.add("err");
     }
+  }
+
+  function formatClock(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  }
+
+  function renderRuntimeBar() {
+    const cfg = state.config || {};
+    const rt = state.runtimeMetrics || {};
+    const recallOn = cfg.autoRecall !== false;
+    const rememberOn = cfg.autoRemember !== false;
+    const recalls = Number(rt.autoRecalls || 0);
+    const remembers = Number(rt.autoRemembers || 0);
+    const remErrors = Number(rt.autoRememberErrors || 0);
+    const errMsg = String(rt.lastAutoRememberError || (remErrors > 0 ? rt.lastError : "") || "").trim();
+
+    const recallChip = $("zmAutoRecallChip");
+    const rememberChip = $("zmAutoRememberChip");
+    const errChip = $("zmAutoErrChip");
+    const errNote = $("zmAutoErrNote");
+    if (!recallChip || !rememberChip) return;
+
+    recallChip.className = `zm-auto-chip ${recallOn ? (recalls > 0 ? "is-on is-hit" : "is-on") : "is-off"}`;
+    $("zmAutoRecallText").textContent = recallOn ? `召回 ${recalls}` : "召回 关";
+    const recallClock = formatClock(rt.lastRecallAt);
+    const recallHits = Number(rt.lastRecallHits || 0);
+    recallChip.title = recallOn
+      ? `自动注入上下文（agent/pre-step）：已开启 · 本会话已注入 ${recalls} 次${recallClock ? `（最近 ${recallClock}，命中 ${recallHits} 条）` : ""}。DSH 聊天界面默认折叠为 plugin:zeromem 条目，点击前往设置。`
+      : "自动注入上下文（agent/pre-step）：已关闭 · 点击前往设置开启。";
+
+    rememberChip.className = `zm-auto-chip ${rememberOn ? (remembers > 0 ? "is-on is-hit" : "is-on") : "is-off"}`;
+    $("zmAutoRememberText").textContent = rememberOn ? `沉淀 ${remembers}` : "沉淀 关";
+    const remClock = formatClock(rt.lastRememberAt);
+    const remFacts = Number(rt.lastAutoRememberFacts || 0);
+    rememberChip.title = rememberOn
+      ? `自动提取 Fact（agent/turn-stopping）：已开启 · 本会话已沉淀 ${remembers} 轮${remClock ? `（最近 ${remClock}，入库 ${remFacts} 条）` : ""}${remErrors > 0 ? ` · 失败 ${remErrors} 次` : ""}。点击前往设置。`
+      : "自动提取 Fact（agent/turn-stopping）：已关闭 · 点击前往设置开启。";
+
+    if (!errMsg) {
+      state.dismissedAutoErr = "";
+      errChip.style.display = "none";
+      errNote.classList.remove("show");
+      return;
+    }
+
+    errChip.style.display = "inline-flex";
+    $("zmAutoErrChipText").textContent = remErrors > 1 ? `沉淀受阻 ${remErrors}` : "沉淀受阻";
+    errChip.title = `后台自动沉淀异常：${errMsg}（点击展开或收起）`;
+    $("zmAutoErrMsg").textContent = `自动沉淀失败：${errMsg}`;
+    $("zmAutoErrMsg").title = errMsg;
+    errNote.classList.toggle("show", state.dismissedAutoErr !== errMsg);
   }
 
   function renderBusyHalo() {
@@ -1589,6 +1703,7 @@
         try {
           const payload = JSON.parse(ev.data || "{}");
           if (payload.activity) state.serverActivity = payload.activity;
+          if (payload.runtime) state.runtimeMetrics = payload.runtime;
           if (payload.setup) {
             const wasActive = state.setupState?.active;
             state.setupState = payload.setup;
@@ -1603,6 +1718,7 @@
             }
           }
           renderBusyHalo();
+          renderRuntimeBar();
           renderLocalSetupGuides();
           if (payload.stats_dirty && !state.evicting) {
             refreshStatus(true);
@@ -1739,6 +1855,7 @@
       opt.value = m;
       dl.appendChild(opt);
     }
+    renderRuntimeBar();
   }
 
   async function refreshStatus(quick = false) {
@@ -1761,6 +1878,7 @@
       $("zmModeBadge").title = ps.message || state.lastModeLabel;
       if (data.activity) state.serverActivity = data.activity;
       if (data.setup) state.setupState = data.setup;
+      if (data.runtime) state.runtimeMetrics = data.runtime;
       renderBusyHalo();
 
       const nextNamespaces = Array.isArray(st.namespaces) ? st.namespaces : [];
@@ -1773,6 +1891,7 @@
       if (!quick || !state.config) {
         populateConfigForm(cfg, ps);
       }
+      renderRuntimeBar();
       renderLocalSetupGuides();
     } catch (err) {
       state.lastProviderStatus = { ok: false, state: "offline" };
@@ -2996,6 +3115,32 @@
         btn.disabled = false;
       }
     });
+  });
+
+  $("zmAutoRecallChip").addEventListener("click", () => {
+    switchTab("settings");
+    $("zmCfgAutoRecall")?.focus?.();
+  });
+  $("zmAutoRememberChip").addEventListener("click", () => {
+    switchTab("settings");
+    $("zmCfgAutoRemember")?.focus?.();
+  });
+  $("zmAutoErrChip").addEventListener("click", () => {
+    const rt = state.runtimeMetrics || {};
+    const errMsg = String(rt.lastAutoRememberError || (Number(rt.autoRememberErrors || 0) > 0 ? rt.lastError : "") || "").trim();
+    if (!errMsg) return;
+    const isOpen = $("zmAutoErrNote").classList.contains("show");
+    state.dismissedAutoErr = isOpen ? errMsg : "";
+    $("zmAutoErrNote").classList.toggle("show", !isOpen);
+  });
+  $("zmAutoErrGoCfg").addEventListener("click", () => {
+    switchTab("settings");
+  });
+  $("zmAutoErrClose").addEventListener("click", () => {
+    const rt = state.runtimeMetrics || {};
+    const errMsg = String(rt.lastAutoRememberError || (Number(rt.autoRememberErrors || 0) > 0 ? rt.lastError : "") || "").trim();
+    state.dismissedAutoErr = errMsg;
+    $("zmAutoErrNote").classList.remove("show");
   });
 
   $("zmSaveCfgBtn").addEventListener("click", async () => {

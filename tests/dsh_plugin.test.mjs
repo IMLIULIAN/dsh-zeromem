@@ -170,12 +170,14 @@ test("Cordis plugin mounts tools, hooks, Desktop index-inject, Web routes, and s
         customApiBaseUrl: "https://custom.gateway.example/v1",
         customApiModel: "my-custom-model",
         apiKey: "sk-my-api-secret-key-000111222",
+        autoUpdateCheck: false,
       },
     });
     assert.equal(cfgPost.statusCode, 200);
     const cfgBody = JSON.parse(cfgPost.body);
     assert.equal(cfgBody.config.provider, "openai-compatible");
     assert.equal(cfgBody.config.apiKeySet, true);
+    assert.equal(cfgBody.config.autoUpdateCheck, false);
     assert.equal(cfgBody.config.customApiBaseUrl, "https://custom.gateway.example/v1");
     assert.equal(cfgBody.config.customApiModel, "my-custom-model");
     assert.ok(cfgBody.config.presets.some((p) => p.id === "custom" && p.label === "自定义 API"));
@@ -212,6 +214,7 @@ test("Cordis plugin mounts tools, hooks, Desktop index-inject, Web routes, and s
       { agent: fakeAgent, signal: { aborted: false } },
       async () => ({
         kind: "enter",
+        startsRequestSeries: true,
         messages: [
           {
             role: "user",
@@ -222,6 +225,7 @@ test("Cordis plugin mounts tools, hooks, Desktop index-inject, Web routes, and s
       })
     );
     assert.equal(decision.messages.length, 2);
+    assert.equal(decision.startsRequestSeries, true);
     assert.equal(decision.messages[1].source.kind, "plugin:zeromem");
     const injectedText = decision.messages[1].content[0].text;
     assert.ok(injectedText.includes("7788"));
@@ -261,8 +265,16 @@ test("Cordis plugin mounts tools, hooks, Desktop index-inject, Web routes, and s
     assert.equal(statusPayload.config.uiGlassBlur, 30);
     assert.equal(statusPayload.config.uiGlassTint, 60);
     assert.equal(statusPayload.config.uiHasBackground, false);
+    assert.equal(statusPayload.config.autoUpdateCheck, false);
+    assert.equal(statusPayload.runtime.autoRecalls, 1);
+    assert.equal(statusPayload.runtime.lastRecallHits, 1);
+    assert.ok(statusPayload.runtime.lastRecallAt);
     assert.equal(typeof statusPayload.activity.busy, "boolean");
     assert.equal(statusPayload.setup.active, false);
+    assert.ok(panelRes.body.includes("zmAutoRecallChip"));
+    assert.ok(panelRes.body.includes("zmAutoRememberChip"));
+    assert.ok(panelRes.body.includes("zmAutoErrChip"));
+    assert.ok(panelRes.body.includes("renderRuntimeBar"));
 
     const setupGet = await host.invokeRoute("/dsh-zeromem/api/local-setup");
     assert.equal(setupGet.statusCode, 200);
@@ -625,4 +637,72 @@ test("agent/turn-stopping respects rememberMinTurns threshold (Issue #1 regressi
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(rememberedBatches.length, 3);
   assert.equal(rememberedBatches[2].delta.length, 2);
+});
+
+test("runtime observability tracks auto-remember errors, clears on recovery, and emits SSE updates", async () => {
+  let shouldFail = true;
+  const runtimePushes = [];
+  const cfg = {
+    autoRecall: true,
+    autoRemember: true,
+    rememberMinTurns: 1,
+    namespaceMode: "workspace",
+    defaultNamespace: "default",
+  };
+  const mockEngine = {
+    getConfig: () => ({ ...cfg }),
+    runtimeMetrics: {
+      autoRecalls: 0,
+      autoRemembers: 0,
+      autoRememberErrors: 0,
+      lastError: "",
+      lastAutoRememberError: "",
+      lastRecallAt: "",
+      lastRecallHits: 0,
+      lastAutoRememberFacts: 0,
+    },
+    notifyRuntimeUpdate(extra = {}) {
+      runtimePushes.push({ extra, snapshot: { ...this.runtimeMetrics } });
+    },
+    async remember() {
+      if (shouldFail) throw new Error("Ollama offline (mock)");
+      return { saved: 2 };
+    },
+  };
+
+  const hooks = createZeroMemHooks(mockEngine);
+  const events = [
+    {
+      type: "user/message",
+      data: { source: { kind: "user" }, content: [{ type: "text", text: "记录：服务端口 9001" }] },
+    },
+    {
+      type: "assistant/message",
+      data: { message: { content: [{ type: "text", text: "好的，已了解端口 9001。" }] } },
+    },
+  ];
+  const agent = {
+    session: {
+      header: { id: "sess-obs", cwd: "/tmp/obs-app", origin: "user" },
+      snapshotEvents: () => events,
+    },
+  };
+
+  await hooks.turnStopping({ agent });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(mockEngine.runtimeMetrics.autoRememberErrors, 1);
+  assert.equal(mockEngine.runtimeMetrics.lastAutoRememberError, "Ollama offline (mock)");
+  assert.equal(runtimePushes.length, 1);
+  assert.equal(runtimePushes[0].snapshot.lastAutoRememberError, "Ollama offline (mock)");
+
+  // Subsequent successful turn clears lastAutoRememberError and pushes statsDirty
+  shouldFail = false;
+  await hooks.turnStopping({ agent });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(mockEngine.runtimeMetrics.autoRemembers, 1);
+  assert.equal(mockEngine.runtimeMetrics.lastAutoRememberFacts, 2);
+  assert.equal(mockEngine.runtimeMetrics.lastAutoRememberError, "");
+  assert.equal(runtimePushes.length, 2);
+  assert.equal(runtimePushes[1].extra.statsDirty, true);
+  assert.equal(runtimePushes[1].snapshot.lastAutoRememberError, "");
 });
