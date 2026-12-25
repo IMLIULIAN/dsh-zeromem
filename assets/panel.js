@@ -1270,15 +1270,15 @@
         <div class="zm-modal">
           <div class="zm-modal-title">${ICONS.download}<span>确认安装开源专项小模型</span></div>
           <div class="zm-modal-sub">
-            作者 <strong>@B站IM榴莲</strong> · 开源仓库 <code>IMLIULIAN/qwen3.5-4b-memory-v2</code>
+            作者 <strong>@B站IM榴莲</strong> · 开源仓库 <code>IMLIULIAN/zeromem-core-4b</code>
           </div>
           <div class="zm-ver-grid" id="zmInstallVerGrid">
-            <button class="zm-ver-card active" data-model="hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q8_0" type="button">
+            <button class="zm-ver-card active" data-model="hf.co/IMLIULIAN/zeromem-core-4b:Q8_0" type="button">
               <span class="zm-ver-name">Q8_0 标准版</span>
               <span class="zm-ver-size">约 4.5 GB · 推荐精度</span>
             </button>
-            <button class="zm-ver-card" data-model="hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q4_K_M" type="button">
-              <span class="zm-ver-name">Q4_K_M 轻量版</span>
+            <button class="zm-ver-card" data-model="hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M" type="button">
+              <span class="zm-ver-name">Q4_K_M 轻量版 (imatrix)</span>
               <span class="zm-ver-size">约 2.7 GB · 低显存</span>
             </button>
           </div>
@@ -1302,7 +1302,7 @@
     searchTimer: null,
     selectedNs: "",
     namespaces: [],
-    selectedInstallModel: "hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q8_0",
+    selectedInstallModel: "hf.co/IMLIULIAN/zeromem-core-4b:Q8_0",
     activePresetId: "deepseek",
     customApiBaseUrl: "",
     customApiModel: "",
@@ -1580,8 +1580,8 @@
     const models = Array.isArray(ps.recommended_models) && ps.recommended_models.length
       ? ps.recommended_models
       : [
-          { id: "hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q8_0", shortLabel: "一键下载 V2 (Q8)", sizeHint: "4.5 GB" },
-          { id: "hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q4_K_M", shortLabel: "轻量 Q4", sizeHint: "2.7 GB" },
+          { id: "hf.co/IMLIULIAN/zeromem-core-4b:Q8_0", shortLabel: "一键下载 Core-4B (Q8)", sizeHint: "4.5 GB" },
+          { id: "hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M", shortLabel: "轻量 imatrix Q4", sizeHint: "2.7 GB" },
         ];
 
     if (ps.state === "missing_model") {
@@ -1589,7 +1589,7 @@
       const m1 = models[1];
       const html = `
         <div class="zm-setup-row">
-          <span class="zm-setup-title">${ICONS.cpu}<span>Ollama 已就绪 · 一键安装零忆 V2</span></span>
+          <span class="zm-setup-title">${ICONS.cpu}<span>Ollama 已就绪 · 一键安装 ZeroMem-Core-4B</span></span>
         </div>
         <div class="zm-setup-sub">自动检测到尚未下载零忆专用模型，可一键拉取（免费离线）</div>
         <div class="zm-setup-btns">

@@ -2,6 +2,14 @@
 
 All notable changes to `@imliulian/dsh-zeromem` will be documented in this file.
 
+## [0.2.5] - 2026-12-24
+
+### Upgraded
+- **Default Specialist Model Upgraded to `ZeroMem-Core-4B` (`lib/llm.mjs`, `assets/panel.js`, `README*.md`)**:
+  - Updated `HF_REPO_ID` and one-click Ollama pull recommendations to **`IMLIULIAN/zeromem-core-4b`** (`:Q8_0` recommended and `:Q4_K_M` imatrix compact), 100% compatible with the V2 dual-task JSON protocol.
+  - Updated `PREFERRED_LOCAL_MODELS` and `isV2ModelName` to prefer `zeromem-core:4b*` while preserving automatic fallback and zero-friction compatibility with existing `Qwen3.5-4B-Memory-V2` installations.
+  - Verified parity with Python ZeroMem v0.2.3 on the 52k-char `L3-FIX` benchmark (`100.0%` Chinese same-language facts, `-75.8%` indexed text reduction, `5.00%` full-DB combined error rate, `0` secret leaks).
+
 ## [0.2.4] - 2026-12-01
 
 ### Added

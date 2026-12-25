@@ -19,7 +19,7 @@
    - **100% Fail-Open 容错**：即使本地 Ollama 或云端 API 离线，也绝不阻塞 DSH 启动与正常对话，历史记忆本地 FTS5 检索始终可用。
 
 2. **证据绑定 + 纯净原生写前审校（拒绝黑盒幻觉）**
-   - 内置**短窗切块 → 结构化抽取 → 纯净原生 3 字段审校（含空转 `revise` 转 `hold` 拦截）→ 确定性规则守卫**解耦流水线，针对开源 4B 记忆专项微调模型 **[Qwen3.5-4B-Memory-V2](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)** 深度打磨（通过 Ollama 100% 离线运行，写入 ¥0 云端费）。
+   - 内置**短窗切块 → 结构化抽取 → 纯净原生 3 字段审校（含空转 `revise` 转 `hold` 拦截）→ 确定性规则守卫**解耦流水线，默认推荐开源 4B 记忆专项升级模型 **[ZeroMem-Core-4B](https://huggingface.co/IMLIULIAN/zeromem-core-4b)**（100% 向下兼容 **[Qwen3.5-4B-Memory-V2](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)**，通过 Ollama 100% 离线运行，写入 ¥0 云端费）。
    - 每一条入库事实均**强制绑定原始证据片段**（`evidence_ids`），随时可回溯原文核对，避免摘要漂移与无中生有；在自动注入与工具返回渲染层会对共享 `(doc_id, seg_id)` 原文段去重并对已逐字包含在事实正文内的原文段折叠为紧凑引用（底层 `hit.evidence` 保持完整无损）。
    - **离开本机前自动密钥脱敏**：常见密钥与凭据（`sk-...`、`ghp_...`、`AKIA...`、`Bearer ...` 等）在送往模型与写入数据库前自动替换为 `[REDACTED]`，切换云端 API 时同样受保护。
 
@@ -35,7 +35,7 @@
    - **WAL 安全在线热备**（`dsh-zeromem backup` / `POST /dsh-zeromem/api/backup` / `backupDatabase()`）：直接调用 Node 内置 `node:sqlite` Online Backup API，不阻塞并发读写，自动将快照拍平为 `journal_mode = DELETE`（无 `-wal`/`-shm` 伴生文件，安全适配 OneDrive/百度网盘/iCloud），内置 `PRAGMA integrity_check` 与可选 `.sha256` 校验文件。
 
 5. **本地模型 ↔ 云端 API 自由切换（无独显也能用）**
-   - **本地模型（Ollama，默认）**：回环地址直连 `127.0.0.1:11434`（自动绕过系统代理），自动检测本机 Ollama 与 `Qwen3.5-4B-Memory-V2`，支持按需一键拉取 `Q8_0` / `Q4_K_M` 版本（均带二次确认）。
+   - **本地模型（Ollama，默认）**：回环地址直连 `127.0.0.1:11434`（自动绕过系统代理），自动检测本机 Ollama 与 `ZeroMem-Core-4B`（兼容旧版 `Qwen3.5-4B-Memory-V2`），支持按需一键拉取 `Q8_0` / `imatrix Q4_K_M` 版本（均带二次确认）。
    - **云端 / 自定义 OpenAI 兼容 API**：无需重启 DSH 实时切换，内置 DeepSeek / OpenAI / SiliconFlow / OpenRouter 预设，并支持持久化保存**自定义 API**（Base URL + Model ID，适配 vLLM、LM Studio 或私有网关）。API Key 仅保存在本机 `~/.zeromem/dsh-zeromem.json`（POSIX `0600`），绝不向浏览器回显明文。
 
 6. **DSH 原生闭环、命令行工具 & 跨工具数据库互通**
@@ -43,11 +43,10 @@
    - **会话生命周期自动闭环**（均支持热开关）：`agent/pre-step`（发消息前 `<1ms` 带防回环标记自动召回）与 `agent/turn-stopping`（每轮结束后后台异步沉淀，自动跳过 subagent）。
    - **与 Python 版 ZeroMem 100% 数据互通**：共用同一份 `~/.zeromem/memory.db`（`schema_version = 1`、`SCHEMA_SIG = 42e7ab99494de6a6b4e88eb2`、`APP_FORMAT_ID = 0x494D4C4C`，完整互通 `fact_supersessions` 与 `evicted_records`），与 [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem) 在 DSH、Cursor、Claude Code、Codex 之间无缝共享同一套本地记忆库。
 
-### v0.2.1 升级实证摘要（5.2 万字受控消融复测）
-与 Python ZeroMem v0.2.1 保持 100% 同构的三项引擎修复（纯净原生验收 + 门控独立替代链、空转 `revise` 拦截转 `hold`、召回共享/同文原文段去重折叠），在 71 篇合成工程文档（51,947 字）× 12 题四档消融复测中（本机 `Qwen3.5-4B-Memory-V2` 写入云端费 `¥0` + `deepseek-flash` 真机盲测 + 560 唯一事实规则∪裁判全库审计）：
-- **入库保真与安全**：确定性规则缺陷率 `1.07% → 0.00%`（`0/368`），先验模板泄漏（规则/裁判）双归零（`4/6 → 0/0`），全库联合错误率 `8.31% → 6.79%`（相对无验收抽取降 `-29.6%`）；云端明文密钥外泄维持 `0`（对照未脱敏裸搜/抽取档均为 `8` 次）。
-- **替代链精准度**：71 篇仅 `5` 篇触发轻量门控调用，假阳性边骤降 `-83.3%`（`12 → 3`，含核心架构反转真阳），直接带动 10 道有答案题 Top-1 命中率由 `9/10` 回升至 `10/10 (100%)`。
-- **上下文瘦身**：12/12 题注入上下文字符全线下降（均值 `-17.0%`），11 道单步题云端输入 Token 实省 `-13.9%`（全 12 题相对全量历史注入省 `94.6%`）。完整消融对照表与双语高清图表见 [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem)。
+### v0.2.5 / v0.2.1 升级实证摘要（5.2 万字受控消融复测）
+与 Python ZeroMem 保持 100% 同构的引擎协议与数据库格式，在 71 篇合成工程文档（51,947 字）× 12 题受控消融复测中（本地写入云端费 `¥0` + `deepseek-flash` 真机盲测 + 全库规则∪裁判审计）：
+- **v0.2.5 默认权重 `ZeroMem-Core-4B` 跃升**：中文事实同语种率由旧版 `Memory-V2` 的 `22.3% (82/368)` 升至 **`100.0% (300/300)`**，索引正文由 `114,185` 字缩减 **`-75.8%`** 至 **`27,617` 字（原语料 53.2%）**；全库联合错误率从 `6.79%` 降至 **`5.00% (15/300)`**（数值/日期错误清零、`0` 密钥外泄）；`L3-FIX` 上下文均值再降 `-25.2%`（`1,919.6 → 1,436.0` 字，单题输入 `1,429.8` tok，相对全量注入省 **`95.5%`**），纯事实档低至 `1,090.0` tok（`-96.6%`），准确率稳持 `11/12`。
+- **v0.2.1 三项引擎修复基线**：确定性规则缺陷率 `1.07% → 0.00%`，先验模板泄漏（规则/裁判）双归零，门控替代链假阳骤降 `-83.3%`，共享/同文原文去重折叠全线压缩 12/12 题上下文。完整消融对照表见 [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem)。
 
 ---
 
@@ -92,13 +91,13 @@ dsh plugin --profile zeromem-dev add link:/path/to/dsh-zeromem
 ## 模型配置
 
 ### 方案 A：本地 Ollama（推荐，完全离线、零云端费）
-拉取配套开源专项 4B 记忆模型（也可在设置中填入任意本机已有 Ollama 模型）：
+拉取配套开源专项 4B 记忆模型 **`ZeroMem-Core-4B`**（也继续向下兼容旧版 `Qwen3.5-4B-Memory-V2` 或任意本机 Ollama 模型）：
 ```bash
 # 高精度推荐版（约 4.5 GB，建议 6–8 GB 以上显存或 Apple Silicon）
-ollama pull hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q8_0
+ollama pull hf.co/IMLIULIAN/zeromem-core-4b:Q8_0
 
-# 轻量显存版（约 2.7 GB）
-ollama pull hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q4_K_M
+# 轻量显存版（约 2.7 GB，imatrix 校准量化）
+ollama pull hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M
 ```
 > 也可直接在插件设置页点击一键检测、后台静默启动 Ollama 或确认拉取模型。
 
@@ -160,6 +159,6 @@ npm test
 
 ## 许可、血缘归属与同名消歧
 - **开源协议**：**GNU Affero General Public License v3.0（`AGPL-3.0-only`）**，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。任何基于本插件的二次修改分发或网络服务部署均须以 AGPL-3.0 同等开源并保留原作者署名与版权声明。
-- **作者与关联项目**：**B站IM榴莲（IMLIULIAN）** · **ZeroZoneX** — [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem) · [Qwen3.5-4B-Memory-V2（Hugging Face，模型权重单独采用 Apache-2.0）](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)
+- **作者与关联项目**：**B站IM榴莲（IMLIULIAN）** · **ZeroZoneX** — [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem) · [ZeroMem-Core-4B（Hugging Face，模型权重单独采用 Apache-2.0）](https://huggingface.co/IMLIULIAN/zeromem-core-4b)（向下兼容 [Qwen3.5-4B-Memory-V2](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)）
 - **Schema 血缘与兼容致谢**：本插件与 ZeroMem 共用的结构化事实字段协议（`bank`、`type: world | experience | observation`、`occurred_start` / `occurred_end` / `mentioned_at`、`where`、`entities`）受开源项目 [**Vectorize Hindsight**](https://github.com/vectorize-io/hindsight)（MIT License）启发并保持概念/Schema 兼容；本插件基于 `node:sqlite` 的双轨 FTS5 引擎、写前审校守卫、过期/软淘汰与 SHA-256 恢复机制及 DSH 集成代码均为独立从零实现，不含 Hindsight 源码。
 - **同名论文消歧**：**ZeroMem（零忆）** 与 `@imliulian/dsh-zeromem` 是独立开发的纯本地记忆系统，与学术论文 *Zero-Mem: Zero-Token Memory Operations for LLM Agents*（Yilin Xiao et al., [arXiv:2607.29377](https://arxiv.org/abs/2607.29377), 2026 年 7 月）名称相近，但两者完全独立，无作者、代码、模型或隶属关系。

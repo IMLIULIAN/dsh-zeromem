@@ -302,7 +302,7 @@ test("pullOllamaModel streams NDJSON progress and rejects invalid model names", 
     const events = [];
     const res = await pullOllamaModel({
       baseUrl: mockPull.url,
-      model: "hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q8_0",
+      model: "hf.co/IMLIULIAN/zeromem-core-4b:Q8_0",
       onProgress: (p) => events.push(p),
     });
     assert.equal(res.ok, true);
@@ -310,5 +310,48 @@ test("pullOllamaModel streams NDJSON progress and rejects invalid model names", 
     assert.ok(events.some((e) => e.percent === 100));
   } finally {
     await mockPull.close();
+  }
+});
+
+test("ZeroMem-Core-4B is preferred over legacy V2 while preserving V2 fallback", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zeromem_core4b_pref_"));
+  const mockOllama = await startMockServer((req, res) => {
+    if (req.url === "/api/tags") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          models: [{ name: "qwen3.5:4b-memory-v2" }, { name: "zeromem-core:4b" }],
+        })
+      );
+      return;
+    }
+    if (req.url === "/api/ps") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ models: [] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  try {
+    const cfgMgr = new ConfigManager({
+      configPath: path.join(dir, "dsh-zeromem.json"),
+      initialOverrides: {
+        provider: "ollama",
+        dbPath: path.join(dir, "memory.db"),
+        ollamaUrl: mockOllama.url,
+      },
+    });
+    const engine = new ZeroMemEngine({ configManager: cfgMgr });
+    const probe = await engine.probeProvider();
+    assert.equal(probe.ok, true);
+    assert.equal(probe.model, "zeromem-core:4b");
+    const rec = engine.getRecommendedLocalModels();
+    assert.equal(rec[0].id, "hf.co/IMLIULIAN/zeromem-core-4b:Q8_0");
+    assert.equal(rec[1].id, "hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M");
+  } finally {
+    await mockOllama.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -19,7 +19,7 @@
    - **100% Fail-Open**: even if Ollama or your cloud API is offline, DSH startup and chat are never blocked and local FTS5 search remains available.
 
 2. **Evidence-Grounded Extraction + Pure Native Pre-Write Admission**
-   - Uses a decoupled pipeline (**short-window chunking → structured extraction → pure native 3-field admission check with no-op `revise` isolation → deterministic guard**) tuned for the open-source 4B specialist model **[Qwen3.5-4B-Memory-V2](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)** (runs 100% locally via Ollama at $0 cloud cost).
+   - Uses a decoupled pipeline (**short-window chunking → structured extraction → pure native 3-field admission check with no-op `revise` isolation → deterministic guard**) tuned for the open-source 4B specialist model **[ZeroMem-Core-4B](https://huggingface.co/IMLIULIAN/zeromem-core-4b)** (100% drop-in compatible with **[Qwen3.5-4B-Memory-V2](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)**; runs 100% locally via Ollama at $0 cloud cost).
    - Every stored fact remains **hard-bound to original evidence segments** (`evidence_ids`), eliminating black-box drift and allowing instant verification against the source text. At injection/tool rendering time, shared `(doc_id, seg_id)` evidence segments are deduplicated and verbatim-contained segments are folded into compact references without altering lossless underlying `hit.evidence`.
    - **Automatic Pre-Send Credential Redaction**: common secrets (`sk-...`, `ghp_...`, `AKIA...`, `Bearer ...`, etc.) are masked to `[REDACTED]` *before* extraction or storage — including when using external APIs.
 
@@ -35,7 +35,7 @@
    - **WAL-Safe Online Backup** (`dsh-zeromem backup` / `POST /dsh-zeromem/api/backup` / `backupDatabase()`): uses Node's built-in `node:sqlite` Online Backup API to snapshot live WAL databases without locking writers, flattens snapshots to `journal_mode = DELETE` (zero `-wal`/`-shm` sidecars for OneDrive/iCloud/BaiduSyncdisk), verifies `PRAGMA integrity_check == ok`, and optionally writes `.sha256` checksums.
 
 5. **Flexible Dual Backend (Local Ollama ↔ OpenAI-Compatible API)**
-   - **Local Ollama (Default)**: connects directly to `127.0.0.1:11434` (bypassing system proxy for loopback), auto-detects local Ollama / `Qwen3.5-4B-Memory-V2`, and supports one-click background model pulling (`Q8_0` / `Q4_K_M`) with confirmation.
+   - **Local Ollama (Default)**: connects directly to `127.0.0.1:11434` (bypassing system proxy for loopback), auto-detects local Ollama / `ZeroMem-Core-4B` (with legacy `Qwen3.5-4B-Memory-V2` fallback), and supports one-click background model pulling (`Q8_0` / `imatrix Q4_K_M`) with confirmation.
    - **Cloud / Custom OpenAI-Compatible API**: switch live anytime without restarting DSH — built-in presets for DeepSeek, OpenAI, SiliconFlow, OpenRouter, plus persistent **Custom API** (Base URL + Model ID) for vLLM, LM Studio, or private gateways. API keys stay strictly local (`~/.zeromem/dsh-zeromem.json`, mode `0600`) and are never echoed to the browser.
 
 6. **Native DSH Integration, CLI & Cross-Tool Interop**
@@ -43,11 +43,10 @@
    - **Automatic Session Lifecycle Hooks** (live-toggleable): `agent/pre-step` (`<1ms` recall with anti-loop markers) and `agent/turn-stopping` (non-blocking background extraction, automatically skips subagents).
    - **Shared Database with Python ZeroMem**: reads and writes the exact same `~/.zeromem/memory.db` (`schema_version = 1`, `SCHEMA_SIG = 42e7ab99494de6a6b4e88eb2`, `APP_FORMAT_ID = 0x494D4C4C`, including `fact_supersessions` and `evicted_records`) as [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem), sharing local memory seamlessly across DSH, Cursor, Claude Code, and Codex.
 
-### Verified v0.2.1 Upgrade Highlights (52k-Char Controlled Ablation)
-Sharing the exact same engine logic and database contract with Python ZeroMem v0.2.1, the three v0.2.1 upgrades (pure native admission + gated standalone supersession, no-op `revise` → `hold` isolation, and recall evidence deduplication/folding) were verified on a controlled 52k-char (71 docs × 12 Qs) ablation benchmark (`Qwen3.5-4B-Memory-V2` local write at ¥0 + live `deepseek-flash`, 560 unique facts audited by rules ∪ judge):
-- **Fact Integrity**: deterministic rule defects `1.07% -> 0.00%` (`0/368`), prior template leaks `4/6 -> 0/0`, full-DB combined error rate `8.31% -> 6.79%` (`-29.6%` vs raw 4B extraction), plaintext cloud secret leaks `0` (vs `8` on raw FTS5 / unguarded tiers).
-- **Timeline Precision**: only `5/71` docs triggered the gated supersession pass, cutting false-positive edges by `-83.3%` (`12 -> 3` including the core reversal TP) and restoring Top-1 hit rate from `9/10` to `10/10` (`100%`).
-- **Context Compactness**: rendered context characters dropped on `12/12` questions (`-17.0%` avg), cutting single-step cloud input tokens by `-13.9%` (`-94.6%` vs full-context stuffing across all 12 Qs). Full tables and bilingual charts are available in [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem).
+### Verified v0.2.5 / v0.2.1 Upgrade Highlights (52k-Char Controlled Ablation)
+Sharing the exact same engine logic and database contract with Python ZeroMem, the controlled 52k-char (71 docs × 12 Qs) ablation benchmark (`deepseek-flash` live QA + full-DB rule ∪ judge audit, local write at ¥0) verified:
+- **v0.2.5 Default `ZeroMem-Core-4B` Upgrade**: Chinese same-language fact ratio rose from `22.3% (82/368)` to **`100.0% (300/300)`**, shrinking indexed fact text by **`-75.8%`** (`114,185 -> 27,617` chars, `53.2%` of raw corpus); full-DB combined error rate fell from `6.79%` to **`5.00% (15/300)`** (`0` value/date errors, `0` secret leaks); `L3-FIX` context shrank `-25.2%` (`1,429.8` avg tok, `-95.5%` vs. full-context) and facts-only `L3-FIX-FO` hit `1,090.0` tok (`-96.6%`), maintaining `11/12` accuracy.
+- **v0.2.1 Engine Fixes Baseline**: Deterministic rule defects `1.07% -> 0.00%`, prior template leaks `4/6 -> 0/0`, gated supersession false positives `-83.3%`, and recall evidence deduplication/folding across `12/12` questions. Full tables are available in [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem).
 
 ---
 
@@ -92,13 +91,13 @@ dsh plugin --profile zeromem-dev add link:/path/to/dsh-zeromem
 ## Model Setup
 
 ### Option A: Local Ollama (Recommended, 100% Offline & Free)
-Pull the companion specialist 4B model (or use any local Ollama model):
+Pull the companion specialist 4B model **`ZeroMem-Core-4B`** (existing `Qwen3.5-4B-Memory-V2` installs remain automatically detected):
 ```bash
 # High precision (recommended, ~4.5 GB)
-ollama pull hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q8_0
+ollama pull hf.co/IMLIULIAN/zeromem-core-4b:Q8_0
 
-# Lightweight (~2.7 GB)
-ollama pull hf.co/IMLIULIAN/qwen3.5-4b-memory-v2:Q4_K_M
+# Lightweight (~2.7 GB, imatrix quantized)
+ollama pull hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M
 ```
 *(You can also trigger detection, silent startup, and versioned pull directly from the plugin's Settings tab.)*
 
@@ -160,6 +159,6 @@ npm test
 
 ## License, Attribution & Disambiguation
 - **License**: **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Any redistributed modifications or network-accessible deployments derived from this plugin must remain open-source under AGPL-3.0 with original copyright notices preserved.
-- **Author & Companion Projects**: **IMLIULIAN (B站IM榴莲)** · **ZeroZoneX** — [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem) · [Qwen3.5-4B-Memory-V2 (Hugging Face, separately Apache-2.0)](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2)
+- **Author & Companion Projects**: **IMLIULIAN (B站IM榴莲)** · **ZeroZoneX** — [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem) · [ZeroMem-Core-4B (Hugging Face, separately Apache-2.0)](https://huggingface.co/IMLIULIAN/zeromem-core-4b) (backward-compatible with [Qwen3.5-4B-Memory-V2](https://huggingface.co/IMLIULIAN/qwen3.5-4b-memory-v2))
 - **Schema Lineage & Compatibility**: The fact schema conventions shared with ZeroMem (`bank`, `type: world | experience | observation`, `occurred_start` / `occurred_end` / `mentioned_at`, `where`, `entities`) are inspired by and conceptually compatible with [**Vectorize Hindsight**](https://github.com/vectorize-io/hindsight) (MIT License). This plugin's `node:sqlite` + dual-track FTS5 engine, pre-write admission guardrails, governance/restore layer, and DSH UI/hooks are independent implementations containing no Hindsight source code.
 - **Name Disambiguation**: **ZeroMem (零忆)** / `@imliulian/dsh-zeromem` is an independent local memory system and is **not** affiliated with or derived from the academic paper *Zero-Mem: Zero-Token Memory Operations for LLM Agents* (Yilin Xiao et al., [arXiv:2607.29377](https://arxiv.org/abs/2607.29377), July 2026).
