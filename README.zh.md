@@ -39,8 +39,8 @@
    - **云端 / 自定义 OpenAI 兼容 API**：无需重启 DSH 实时切换，内置 DeepSeek / OpenAI / SiliconFlow / OpenRouter 预设，并支持持久化保存**自定义 API**（Base URL + Model ID，适配 vLLM、LM Studio 或私有网关）。API Key 仅保存在本机 `~/.zeromem/dsh-zeromem.json`（POSIX `0600`），绝不向浏览器回显明文。
 
 6. **DSH 原生闭环、命令行工具 & 跨工具数据库互通**
-   - **5 个原生 DSH 工具**（严格无损 JSON）：`zeromem_recall`（支持 `occurred_from` / `occurred_to` / `include_superseded`）、`zeromem_remember`（支持 `link_supersessions`）、`zeromem_stats`、`zeromem_evict`、`zeromem_restore`。
-   - **会话生命周期自动闭环**（均支持热开关）：`agent/pre-step`（发消息前 `<1ms` 带防回环标记自动召回）与 `agent/turn-stopping`（每轮结束后后台异步沉淀，自动跳过 subagent）。
+   - **6 个原生 DSH 工具**（严格无损 JSON）：`zeromem_recall`（支持 `occurred_from` / `occurred_to` / `include_superseded`）、`zeromem_remember`（支持 `link_supersessions` 与 `pass_fallback` 统计）、`zeromem_update_fact`（保留证据链与替代链的原位勘误及修订留痕）、`zeromem_stats`、`zeromem_evict`、`zeromem_restore`。
+   - **会话生命周期自动闭环**（均支持热开关）：`agent/pre-step`（`<1ms` 严格同空间末尾追加、字节稳定渲染、单次注入上限 `recallMaxChars` 与 `excludeCwds` 目录排除）与 `agent/turn-stopping`（消息 ID 原子落盘游标、三层宿主/其他插件注入剥离与可扩展 `stripRules`、碎窗跳过、后台异步沉淀并自动跳过 subagent）。
    - **与 Python 版 ZeroMem 100% 数据互通**：共用同一份 `~/.zeromem/memory.db`（`schema_version = 1`、`SCHEMA_SIG = 42e7ab99494de6a6b4e88eb2`、`APP_FORMAT_ID = 0x494D4C4C`，完整互通 `fact_supersessions` 与 `evicted_records`），与 [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem) 在 DSH、Cursor、Claude Code、Codex 之间无缝共享同一套本地记忆库。
 
 ### v0.2.5 / v0.2.1 升级实证摘要（5.2 万字受控消融复测）
@@ -119,6 +119,9 @@ ollama pull hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M
 | `ZEROMEM_API_BASE_URL` / `ZEROMEM_API_MODEL` / `ZEROMEM_API_KEY` | OpenAI 兼容 API 地址、模型 ID 与密钥 |
 | `ZEROMEM_UNTIL=0` | 关闭 `until:` 过期后移逻辑 |
 | `ZEROMEM_ADAPTIVE_LIMIT_DISABLED=1` | 关闭 `2–8` 动态门槛，回退固定 Top-6 召回 |
+| `ZEROMEM_EXCLUDE_CWDS` | 逗号分隔的排除目录名/路径前缀/通配符/`/正则/`，跳过自动召回与自动沉淀 |
+| `ZEROMEM_RECALL_MAX_CHARS` | 自动注入单次字符硬上限（默认 `2400`） |
+| `ZEROMEM_STRICT_ADMISSION=1` | 开启严格审校模式：审校异常/截断时转入 `hold` 而非 `pass_fallback` |
 
 ---
 
@@ -139,6 +142,11 @@ ollama pull hf.co/IMLIULIAN/zeromem-core-4b:Q4_K_M
 ```bash
 # 按事件时间区间检索并隐藏被替代的历史事实
 npx @imliulian/dsh-zeromem search "架构方案" --occurred-from 2026-01-01 --hide-superseded
+
+# 事实原位勘误、查看修订历史与一键回滚（完整保留证据链与替代链）
+npx @imliulian/dsh-zeromem edit 42 --text "修正后的事实正文" --reason "修正误抽"
+npx @imliulian/dsh-zeromem revisions 42
+npx @imliulian/dsh-zeromem rollback 42 --revision 1
 
 # 只读导出为单文件 Markdown 或 Obsidian/Git 分空间目录
 npx @imliulian/dsh-zeromem export --md -o ./zeromem.md

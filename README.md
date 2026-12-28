@@ -39,8 +39,8 @@
    - **Cloud / Custom OpenAI-Compatible API**: switch live anytime without restarting DSH — built-in presets for DeepSeek, OpenAI, SiliconFlow, OpenRouter, plus persistent **Custom API** (Base URL + Model ID) for vLLM, LM Studio, or private gateways. API keys stay strictly local (`~/.zeromem/dsh-zeromem.json`, mode `0600`) and are never echoed to the browser.
 
 6. **Native DSH Integration, CLI & Cross-Tool Interop**
-   - **5 Native DSH Tools** (strict lossless JSON): `zeromem_recall` (with `occurred_from` / `occurred_to` / `include_superseded`), `zeromem_remember` (with `link_supersessions`), `zeromem_stats`, `zeromem_evict`, `zeromem_restore`.
-   - **Automatic Session Lifecycle Hooks** (live-toggleable): `agent/pre-step` (`<1ms` recall with anti-loop markers) and `agent/turn-stopping` (non-blocking background extraction, automatically skips subagents).
+   - **6 Native DSH Tools** (strict lossless JSON): `zeromem_recall` (with `occurred_from` / `occurred_to` / `include_superseded`), `zeromem_remember` (with `link_supersessions` & `pass_fallback` telemetry), `zeromem_update_fact` (in-place fact correction with `fact_revisions` audit trail), `zeromem_stats`, `zeromem_evict`, `zeromem_restore`.
+   - **Automatic Session Lifecycle Hooks** (live-toggleable): `agent/pre-step` (`<1ms` strict same-namespace tail recall with byte-stable rendering, `recallMaxChars` cap, and `excludeCwds` filtering) and `agent/turn-stopping` (persisted message-ID cursors, three-layer host/plugin injection stripping with extensible `stripRules`, fragmented chatter window skipping, and non-blocking background extraction skipping subagents).
    - **Shared Database with Python ZeroMem**: reads and writes the exact same `~/.zeromem/memory.db` (`schema_version = 1`, `SCHEMA_SIG = 42e7ab99494de6a6b4e88eb2`, `APP_FORMAT_ID = 0x494D4C4C`, including `fact_supersessions` and `evicted_records`) as [IMLIULIAN/zeromem](https://github.com/IMLIULIAN/zeromem), sharing local memory seamlessly across DSH, Cursor, Claude Code, and Codex.
 
 ### Verified v0.2.5 / v0.2.1 Upgrade Highlights (52k-Char Controlled Ablation)
@@ -119,6 +119,9 @@ Default config path: `~/.zeromem/dsh-zeromem.json` (`0600` on POSIX). Supports `
 | `ZEROMEM_API_BASE_URL` / `ZEROMEM_API_MODEL` / `ZEROMEM_API_KEY` | OpenAI-compatible endpoint, model ID, and key |
 | `ZEROMEM_UNTIL=0` | Disable `until:` expiry demotion |
 | `ZEROMEM_ADAPTIVE_LIMIT_DISABLED=1` | Fall back from adaptive `2–8` gating to fixed top-6 |
+| `ZEROMEM_EXCLUDE_CWDS` | Comma-separated folder names / path prefixes / globs / `/regex/` to exclude from auto-recall & auto-remember |
+| `ZEROMEM_RECALL_MAX_CHARS` | Max character cap for automatic `pre-step` injection (default `2400`) |
+| `ZEROMEM_STRICT_ADMISSION=1` | Hold facts instead of `pass_fallback` when admission check fails or truncates |
 
 ---
 
@@ -139,6 +142,11 @@ As an optional convenience on top of the local memory engine, the plugin injects
 ```bash
 # Search with event time range & hide superseded historical facts
 npx @imliulian/dsh-zeromem search "database" --occurred-from 2026-01-01 --hide-superseded
+
+# In-place fact errata editing, revision history & rollback (preserves evidence & supersession lineage)
+npx @imliulian/dsh-zeromem edit 42 --text "Corrected fact text" --reason "fix typo"
+npx @imliulian/dsh-zeromem revisions 42
+npx @imliulian/dsh-zeromem rollback 42 --revision 1
 
 # Read-only Markdown export (single file or Obsidian/Git per-namespace directory)
 npx @imliulian/dsh-zeromem export --md -o ./zeromem.md

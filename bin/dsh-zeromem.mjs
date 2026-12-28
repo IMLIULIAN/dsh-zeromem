@@ -2,6 +2,9 @@
 /**
  * Zero-dependency CLI for @imliulian/dsh-zeromem:
  *   dsh-zeromem search <query> [--db PATH] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--hide-superseded] [--limit N] [--json]
+ *   dsh-zeromem edit <fact_id> --text <new_text> [--ns NS] [--reason REASON] [--dry-run] [--db PATH] [--json]
+ *   dsh-zeromem revisions <fact_id> [--limit N] [--db PATH] [--json]
+ *   dsh-zeromem rollback <fact_id> [--revision ID] [--ns NS] [--reason REASON] [--db PATH] [--json]
  *   dsh-zeromem export --md [--db PATH] [-o FILE | --dir DIR] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--as-of DATE] [--hide-superseded] [--include-evicted] [--no-frontmatter] [--no-fold-verbatim] [--json]
  *   dsh-zeromem backup [OUT] [--db PATH] [-o OUT] [--overwrite] [--no-verify] [--sha256] [--json]
  *   dsh-zeromem stats [--db PATH] [--ns NS] [--json]
@@ -16,6 +19,9 @@ function printHelp() {
 
 Usage:
   dsh-zeromem search [query] [--db PATH] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--hide-superseded] [--limit N] [--json]
+  dsh-zeromem edit <fact_id> --text <new_text> [--ns NS] [--reason REASON] [--dry-run] [--db PATH] [--json]
+  dsh-zeromem revisions <fact_id> [--limit N] [--db PATH] [--json]
+  dsh-zeromem rollback <fact_id> [--revision ID] [--ns NS] [--reason REASON] [--db PATH] [--json]
   dsh-zeromem export --md [--db PATH] [-o FILE | --dir DIR] [--ns NS] [--occurred-from DATE] [--occurred-to DATE] [--as-of DATE] [--hide-superseded] [--include-evicted] [--no-frontmatter] [--no-fold-verbatim] [--json]
   dsh-zeromem backup [OUT] [--db PATH] [-o OUT] [--overwrite] [--no-verify] [--sha256] [--json]
   dsh-zeromem stats [--db PATH] [--ns NS] [--json]
@@ -33,6 +39,9 @@ function parseArgs(argv) {
     "--as-of",
     "--occurred-from",
     "--occurred-to",
+    "--text",
+    "--reason",
+    "--revision",
     "-o",
     "--output",
     "--dir",
@@ -83,10 +92,104 @@ export async function runCli(argv = process.argv.slice(2)) {
       console.log(JSON.stringify(st, null, 2));
     } else {
       console.log(`DB: ${st.db_path}`);
+      const fbPart = st.pass_fallback_facts ? `, fallback ${st.pass_fallback_facts}` : "";
+      const revPart = st.fact_revisions ? ` | Revisions: ${st.fact_revisions}` : "";
       console.log(
-        `Documents: ${st.documents} | Segments: ${st.segments} | Facts: ${st.facts} (revised ${st.revised_facts}) | Supersessions: ${st.supersessions} | Evicted: ${st.evicted_records}`
+        `Documents: ${st.documents} | Segments: ${st.segments} | Facts: ${st.facts} (revised ${st.revised_facts}${fbPart}) | Supersessions: ${st.supersessions}${revPart} | Evicted: ${st.evicted_records}`
       );
       console.log(`Namespaces: ${st.namespaces.length ? st.namespaces.join(", ") : "(none)"}`);
+    }
+    return 0;
+  }
+
+  if (cmd === "edit") {
+    const factId = Number(positionals[1]);
+    if (!Number.isInteger(factId) || factId <= 0) {
+      throw new Error("edit requires a valid numeric <fact_id>");
+    }
+    const nextText = String(flags["--text"] ?? positionals.slice(2).join(" ")).trim();
+    if (!nextText) {
+      throw new Error("edit requires --text <new_text>");
+    }
+    const reason = String(flags["--reason"] || "cli-edit").trim();
+    const store = new SQLiteMemoryStore(dbPath);
+    const existing = store.getFact(factId);
+    if (!existing) throw new Error(`fact-not-found: #${factId}`);
+    if (ns && existing.namespace !== ns) {
+      throw new Error(`fact-namespace-mismatch: #${factId} belongs to ${existing.namespace}, not ${ns}`);
+    }
+    if (flags["--dry-run"]) {
+      const preview = {
+        ok: true,
+        dry_run: true,
+        fact_id: factId,
+        namespace: existing.namespace,
+        doc_id: existing.doc_id,
+        old_text: existing.text,
+        new_text: nextText,
+        changed: existing.text !== nextText,
+      };
+      if (asJson) {
+        console.log(JSON.stringify(preview, null, 2));
+      } else {
+        console.log(`Fact #${factId} (${existing.namespace}) [dry-run]:`);
+        console.log(`- ${existing.text}`);
+        console.log(`+ ${nextText}`);
+      }
+      return 0;
+    }
+    const res = store.updateFactText({ factId, text: nextText, namespace: ns, reason });
+    if (asJson) {
+      console.log(JSON.stringify(res, null, 2));
+    } else if (!res.changed) {
+      console.log(`Fact #${factId} unchanged.`);
+    } else {
+      console.log(`Updated Fact #${factId} (${res.namespace}, revision #${res.revision_id}):`);
+      console.log(`- ${res.old_text}`);
+      console.log(`+ ${res.new_text}`);
+    }
+    return 0;
+  }
+
+  if (cmd === "revisions") {
+    const factId = Number(positionals[1]);
+    if (!Number.isInteger(factId) || factId <= 0) {
+      throw new Error("revisions requires a valid numeric <fact_id>");
+    }
+    const limit = flags["--limit"] ? Number(flags["--limit"]) : 20;
+    const store = new SQLiteMemoryStore(dbPath);
+    const revs = store.listFactRevisions(factId, { limit });
+    if (asJson) {
+      console.log(JSON.stringify(revs, null, 2));
+    } else if (!revs.length) {
+      console.log(`(no revisions for fact #${factId})`);
+    } else {
+      for (const r of revs) {
+        console.log(`#rev-${r.revision_id} (${r.revised_at} · ${r.reason})`);
+        console.log(`  - ${r.old_text}`);
+        console.log(`  + ${r.new_text}`);
+      }
+    }
+    return 0;
+  }
+
+  if (cmd === "rollback") {
+    const factId = Number(positionals[1]);
+    if (!Number.isInteger(factId) || factId <= 0) {
+      throw new Error("rollback requires a valid numeric <fact_id>");
+    }
+    const revisionId = flags["--revision"] ? Number(flags["--revision"]) : null;
+    const reason = String(flags["--reason"] || "cli-rollback").trim();
+    const store = new SQLiteMemoryStore(dbPath);
+    const res = store.rollbackFactRevision({ factId, revisionId, namespace: ns, reason });
+    if (asJson) {
+      console.log(JSON.stringify(res, null, 2));
+    } else {
+      console.log(
+        `Rolled back Fact #${factId} (${res.namespace}, restored from rev #${res.rolled_back_revision_id} -> rev #${res.revision_id}):`
+      );
+      console.log(`- ${res.old_text}`);
+      console.log(`+ ${res.new_text}`);
     }
     return 0;
   }

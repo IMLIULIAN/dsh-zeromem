@@ -56,6 +56,10 @@
       '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>',
     backup:
       '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>',
+    edit:
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    history:
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
   };
 
   const NOISE_URI =
@@ -708,6 +712,26 @@
       }
       .zm-card:hover { background: var(--zm-surface-hover); border-color: var(--zm-accent-border); transform: translateY(-1px); }
       .zm-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+      .zm-card-acts { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+      .zm-edit-box {
+        display: none; flex-direction: column; gap: 7px; margin-top: 4px; padding: 9px 10px;
+        border-radius: 11px; background: var(--zm-surface-strong); border: 1px solid var(--zm-accent-border);
+      }
+      .zm-edit-box.open { display: flex; animation: zm-pane-in 0.18s var(--zm-ease); }
+      .zm-diff-box {
+        display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; border-radius: 9px;
+        background: var(--zm-input-bg); border: 1px solid var(--zm-divider); font-size: 11.2px; line-height: 1.48;
+      }
+      .zm-diff-old { color: var(--zm-danger); text-decoration: line-through; opacity: 0.88; word-break: break-word; }
+      .zm-diff-new { color: var(--zm-rev-text); font-weight: 600; word-break: break-word; }
+      .zm-rev-list { display: none; flex-direction: column; gap: 5px; margin-top: 2px; }
+      .zm-rev-list.open { display: flex; }
+      .zm-rev-item {
+        padding: 7px 8px; border-radius: 9px; background: var(--zm-input-bg); border: 1px solid var(--zm-divider);
+        display: flex; flex-direction: column; gap: 3px; font-size: 11px;
+      }
+      .zm-rev-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--zm-muted); }
+      .zm-adv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
       .zm-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
       .zm-tag {
         font-size: 10.5px; font-weight: 600; padding: 1.5px 7px; border-radius: 999px; white-space: nowrap;
@@ -1244,7 +1268,41 @@
               <label class="zm-switch" title="检索按头名 0.35 相对分数动态保留 2-8 条"><span>动态 2-8</span><input type="checkbox" id="zmCfgAdaptive" /></label>
               <label class="zm-switch" title="按当前工作目录自动隔离命名空间"><span>按项目分库</span><input type="checkbox" id="zmCfgWsNs" /></label>
               <label class="zm-switch" title="启动时静默检查新版本并弹窗询问是否更新"><span>自动查更新</span><input type="checkbox" id="zmCfgAutoUpdate" /></label>
+              <label class="zm-switch" title="审校 JSON 异常时挂起拦截，不走 pass_fallback 静默放行"><span>严格审校</span><input type="checkbox" id="zmCfgStrictAdmit" /></label>
             </div>
+
+            <details class="zm-help" id="zmAdvGuardDetails">
+              <summary>高级防护、过滤与预算（Issue #2 治理项）</summary>
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+                <div class="zm-switches">
+                  <label class="zm-switch" title="当前空间无命中时允许跨空间兜底（默认关闭防串扰）"><span>跨空间兜底</span><input type="checkbox" id="zmCfgCrossNs" /></label>
+                  <label class="zm-switch" title="纯短句寒暄碎窗仅存原文不调模型抽事实"><span>跳过碎窗</span><input type="checkbox" id="zmCfgSkipChatter" /></label>
+                  <label class="zm-switch" title="自动识别并过滤伪装为 assistant 的插件/宿主注入"><span>滤助手注入</span><input type="checkbox" id="zmCfgFilterAsst" /></label>
+                </div>
+                <div class="zm-adv-grid">
+                  <div class="zm-field">
+                    <label class="zm-label"><span>单次注入上限 (字)</span></label>
+                    <input class="zm-input" id="zmCfgRecallMaxChars" type="number" min="300" max="16000" step="100" value="2400" />
+                  </div>
+                  <div class="zm-field">
+                    <label class="zm-label"><span>审校输出上限 (tok)</span></label>
+                    <input class="zm-input" id="zmCfgAdmitNumPredict" type="number" min="512" max="4096" step="128" value="1536" />
+                  </div>
+                </div>
+                <div class="zm-field">
+                  <label class="zm-label"><span>每窗最多段数 (0=不限)</span></label>
+                  <input class="zm-input" id="zmCfgMaxWinSegs" type="number" min="0" max="200" step="5" value="40" />
+                </div>
+                <div class="zm-field">
+                  <label class="zm-label"><span>排除目录 (每行一个目录名/路径或 /正则/)</span></label>
+                  <textarea class="zm-textarea" id="zmCfgExcludeCwds" style="min-height:54px;" placeholder="例如：&#10;tavern&#10;sillytavern"></textarea>
+                </div>
+                <div class="zm-field">
+                  <label class="zm-label"><span>自定义剥离规则 (每行一条字面量或 /正则/flags)</span></label>
+                  <textarea class="zm-textarea" id="zmCfgStripRules" style="min-height:54px;" placeholder="例如：&#10;/^\\[自定义状态\\].*$/gm"></textarea>
+                </div>
+              </div>
+            </details>
 
             <div class="zm-bar" style="justify-content:space-between;">
               <div style="display:flex;gap:6px;">
@@ -1801,6 +1859,19 @@
     $("zmCfgAdaptive").checked = Boolean(cfg.adaptive);
     $("zmCfgWsNs").checked = cfg.namespaceMode !== "fixed";
     $("zmCfgAutoUpdate").checked = cfg.autoUpdateCheck !== false;
+    $("zmCfgStrictAdmit").checked = Boolean(cfg.strictAdmission);
+    $("zmCfgCrossNs").checked = Boolean(cfg.autoRecallCrossNamespace);
+    $("zmCfgSkipChatter").checked = cfg.skipChatterWindows !== false;
+    $("zmCfgFilterAsst").checked = cfg.filterInjectedAssistant !== false;
+    $("zmCfgRecallMaxChars").value = String(cfg.recallMaxChars ?? 2400);
+    $("zmCfgAdmitNumPredict").value = String(cfg.admitNumPredict ?? 1536);
+    $("zmCfgMaxWinSegs").value = String(cfg.maxWindowSegments ?? 40);
+    $("zmCfgExcludeCwds").value = Array.isArray(cfg.excludeCwds) ? cfg.excludeCwds.join("\n") : "";
+    $("zmCfgStripRules").value = Array.isArray(cfg.stripRules)
+      ? cfg.stripRules
+          .map((r) => (typeof r === "string" ? r : JSON.stringify(r)))
+          .join("\n")
+      : "";
     $("zmAddVerify").checked = Boolean(cfg.verify);
     $("zmDbPathText").textContent = cfg.dbPath || "~/.zeromem/memory.db";
 
@@ -1868,7 +1939,8 @@
       $("zmPillCnt").textContent = String(st.facts || 0);
       $("zmTabMemCnt").textContent = String(st.facts || 0);
       $("zmTabRecCnt").textContent = String(st.evicted_records || 0);
-      $("zmStatsMeta").textContent = `文档 ${st.documents || 0} · 纠错 ${st.revised_facts || 0}`;
+      const fbStat = Number(st.pass_fallback_facts || 0) > 0 ? ` · 未审放行 ${st.pass_fallback_facts}` : "";
+      $("zmStatsMeta").textContent = `文档 ${st.documents || 0} · 纠错 ${st.revised_facts || 0}${fbStat}`;
 
       if (!quick || !state.lastProviderStatus) state.lastProviderStatus = ps;
       state.lastModeLabel =
@@ -2547,13 +2619,31 @@
                   <span class="zm-tag">${esc(item.namespace)}</span>
                   ${occLabel ? `<span class="zm-tag">${esc(occLabel)}</span>` : ""}
                   ${item.action === "revise" ? '<span class="zm-tag rev">已纠错</span>' : ""}
+                  ${item.action === "pass_fallback" ? '<span class="zm-tag exp" title="审校输出异常时的 fail-open 放行项">未审放行</span>' : ""}
                   ${item.supersedes_fact_id ? `<span class="zm-tag sup-new">替代 #${item.supersedes_fact_id}</span>` : ""}
                   ${isSupOld ? `<span class="zm-tag sup-old">已被 ${item.superseded_by.map((x) => `#${x}`).join(",")} 替代</span>` : ""}
                   ${item.until_expiry ? `<span class="zm-tag exp">${esc(item.until_expiry.label)}</span>` : ""}
                 </div>
-                <button class="zm-icon-btn square danger zm-evict-btn" data-fid="${item.fact_id}" type="button" aria-label="移入回收站" title="软淘汰至回收站（可恢复）">${ICONS.trash}</button>
+                <div class="zm-card-acts">
+                  <button class="zm-icon-btn square zm-edit-btn" data-fid="${item.fact_id}" type="button" aria-label="原位编辑事实" title="原位修改事实（保留证据链与修订历史）">${ICONS.edit}</button>
+                  <button class="zm-icon-btn square danger zm-evict-btn" data-fid="${item.fact_id}" type="button" aria-label="移入回收站" title="软淘汰至回收站（可恢复）">${ICONS.trash}</button>
+                </div>
               </div>
               <div class="zm-fact-text" data-toggle-ev="1" title="点击展开 / 收起原文">${highlightRedacted(item.text)}</div>
+              <div class="zm-edit-box" data-edit-box="${item.fact_id}" data-orig-text="${esc(item.text)}">
+                <textarea class="zm-textarea zm-edit-ta" style="min-height:66px;">${esc(item.text)}</textarea>
+                <div class="zm-diff-box" style="display:none;">
+                  <div class="zm-diff-old"></div>
+                  <div class="zm-diff-new"></div>
+                </div>
+                <div class="zm-bar">
+                  <input class="zm-input zm-edit-reason" placeholder="修改原因（可选，默认 web-edit）" />
+                  <button class="zm-icon-btn square zm-rev-btn" data-fid="${item.fact_id}" type="button" aria-label="查看修订历史" title="查看修订历史与回滚">${ICONS.history}</button>
+                  <button class="zm-icon-btn zm-edit-cancel" type="button">取消</button>
+                  <button class="zm-icon-btn primary zm-edit-save" data-fid="${item.fact_id}" type="button">${ICONS.check}<span>保存</span></button>
+                </div>
+                <div class="zm-rev-list" data-rev-list="${item.fact_id}"></div>
+              </div>
               <div class="zm-evidence-wrap">
                 <div class="zm-evidence-clip">
                   <div class="zm-evidence">${evHtml || '<span style="color:var(--zm-muted)">无绑定原文片段</span>'}</div>
@@ -2566,7 +2656,136 @@
 
       list.querySelectorAll("[data-toggle-ev]").forEach((el) => {
         el.addEventListener("click", () => {
-          el.nextElementSibling?.classList.toggle("open");
+          const evWrap = el.closest(".zm-card")?.querySelector(".zm-evidence-wrap");
+          evWrap?.classList.toggle("open");
+        });
+      });
+
+      list.querySelectorAll(".zm-edit-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const card = btn.closest(".zm-card");
+          const box = card?.querySelector(".zm-edit-box");
+          if (!box) return;
+          const opened = box.classList.toggle("open");
+          if (opened) {
+            const ta = box.querySelector(".zm-edit-ta");
+            ta?.focus();
+          }
+        });
+      });
+
+      list.querySelectorAll(".zm-edit-box").forEach((box) => {
+        const fid = Number(box.getAttribute("data-edit-box"));
+        const origText = box.getAttribute("data-orig-text") || "";
+        const ta = box.querySelector(".zm-edit-ta");
+        const diffBox = box.querySelector(".zm-diff-box");
+        const diffOld = box.querySelector(".zm-diff-old");
+        const diffNew = box.querySelector(".zm-diff-new");
+        const reasonInput = box.querySelector(".zm-edit-reason");
+        const saveBtn = box.querySelector(".zm-edit-save");
+        const cancelBtn = box.querySelector(".zm-edit-cancel");
+        const revBtn = box.querySelector(".zm-rev-btn");
+        const revList = box.querySelector(".zm-rev-list");
+
+        const updateDiffPreview = () => {
+          const nextVal = String(ta?.value || "").trim();
+          if (nextVal && nextVal !== origText) {
+            diffOld.textContent = `- ${origText}`;
+            diffNew.textContent = `+ ${nextVal}`;
+            diffBox.style.display = "flex";
+          } else {
+            diffBox.style.display = "none";
+          }
+        };
+        ta?.addEventListener("input", updateDiffPreview);
+
+        cancelBtn?.addEventListener("click", () => {
+          ta.value = origText;
+          updateDiffPreview();
+          box.classList.remove("open");
+        });
+
+        saveBtn?.addEventListener("click", async () => {
+          const nextVal = String(ta?.value || "").trim();
+          if (!nextVal) {
+            showToast("事实内容不能为空", false);
+            return;
+          }
+          if (nextVal === origText) {
+            box.classList.remove("open");
+            return;
+          }
+          saveBtn.disabled = true;
+          await withUiBusy("保存修订", async () => {
+            try {
+              const res = await api("/fact/update", {
+                method: "POST",
+                body: JSON.stringify({
+                  fact_id: fid,
+                  text: nextVal,
+                  reason: String(reasonInput?.value || "").trim() || "web-edit",
+                }),
+              });
+              showToast(`已原位修订 #${fid}（rev #${res.result.revision_id}，证据链已保留）`);
+              await Promise.all([refreshStatus(true), loadMemories()]);
+            } catch (err) {
+              showToast(`保存失败：${err.message}`, false);
+            } finally {
+              saveBtn.disabled = false;
+            }
+          });
+        });
+
+        revBtn?.addEventListener("click", async () => {
+          const opening = !revList.classList.contains("open");
+          revList.classList.toggle("open", opening);
+          if (!opening) return;
+          revList.innerHTML = '<div style="font-size:11px;color:var(--zm-muted);">加载修订历史...</div>';
+          try {
+            const data = await api(`/fact/revisions?fact_id=${fid}`);
+            const revs = data.revisions || [];
+            if (!revs.length) {
+              revList.innerHTML = '<div style="font-size:11px;color:var(--zm-muted);">暂无历史修订记录</div>';
+              return;
+            }
+            revList.innerHTML = revs
+              .map(
+                (r) => `
+                <div class="zm-rev-item">
+                  <div class="zm-rev-head">
+                    <span>rev #${r.revision_id} · ${esc(r.reason)} · ${esc((r.revised_at || "").replace("T", " ").slice(0, 19))}</span>
+                    <button class="zm-icon-btn zm-rollback-btn" data-rev="${r.revision_id}" type="button" style="height:22px;padding:0 7px;font-size:10.5px;">回滚到此版前</button>
+                  </div>
+                  <div class="zm-diff-old">- ${esc(r.old_text)}</div>
+                  <div class="zm-diff-new">+ ${esc(r.new_text)}</div>
+                </div>
+              `
+              )
+              .join("");
+            revList.querySelectorAll(".zm-rollback-btn").forEach((rb) => {
+              rb.addEventListener("click", async () => {
+                const revId = Number(rb.getAttribute("data-rev"));
+                rb.disabled = true;
+                await withUiBusy("回滚中", async () => {
+                  try {
+                    await api("/fact/rollback", {
+                      method: "POST",
+                      body: JSON.stringify({ fact_id: fid, revision_id: revId, reason: "web-rollback" }),
+                    });
+                    showToast(`已回滚事实 #${fid}（rev #${revId}）`);
+                    await Promise.all([refreshStatus(true), loadMemories()]);
+                  } catch (err) {
+                    showToast(`回滚失败：${err.message}`, false);
+                  } finally {
+                    rb.disabled = false;
+                  }
+                });
+              });
+            });
+          } catch (err) {
+            revList.innerHTML = `<div style="font-size:11px;color:var(--zm-danger);">加载失败：${esc(err.message)}</div>`;
+          }
         });
       });
 
@@ -2670,12 +2889,36 @@
       apiKey: $("zmApiKey").value.trim(),
       clearApiKey: state.clearApiKeyFlag,
       autoRecall: $("zmCfgAutoRecall").checked,
+      autoRecallCrossNamespace: $("zmCfgCrossNs").checked,
       autoRemember: $("zmCfgAutoRemember").checked,
       verify: $("zmCfgVerify").checked,
+      strictAdmission: $("zmCfgStrictAdmit").checked,
+      admitNumPredict: Number($("zmCfgAdmitNumPredict").value || 1536),
       untilExpiry: $("zmCfgUntil").checked,
       adaptive: $("zmCfgAdaptive").checked,
       namespaceMode: $("zmCfgWsNs").checked ? "workspace" : "fixed",
       autoUpdateCheck: $("zmCfgAutoUpdate").checked,
+      skipChatterWindows: $("zmCfgSkipChatter").checked,
+      filterInjectedAssistant: $("zmCfgFilterAsst").checked,
+      recallMaxChars: Number($("zmCfgRecallMaxChars").value || 2400),
+      maxWindowSegments: Number($("zmCfgMaxWinSegs").value ?? 40),
+      excludeCwds: String($("zmCfgExcludeCwds").value || "")
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      stripRules: String($("zmCfgStripRules").value || "")
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((line) => {
+          if (line.startsWith("{") && line.endsWith("}")) {
+            try {
+              const obj = JSON.parse(line);
+              if (obj && typeof obj === "object" && !Array.isArray(obj)) return obj;
+            } catch {}
+          }
+          return line;
+        }),
       uiTheme: state.theme,
     };
   }
@@ -2989,10 +3232,12 @@
           }),
         });
         const r = res.result;
+        const fbHint = r.pass_fallback ? `，未审放行 ${r.pass_fallback}` : "";
+        const chatterHint = r.skipped_chatter_windows ? `，跳过碎窗 ${r.skipped_chatter_windows}` : "";
         showToast(
           r.deduplicated
             ? `已去重（${r.doc_id}）`
-            : `入库 ${r.saved} 条事实（纠错 ${r.revised}，拦截 ${r.dropped}）`
+            : `入库 ${r.saved} 条事实（纠错 ${r.revised}${fbHint}，拦截 ${r.dropped}${chatterHint}）`
         );
         $("zmAddText").value = "";
         $("zmAddWrap").classList.remove("open");

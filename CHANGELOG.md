@@ -2,6 +2,32 @@
 
 All notable changes to `@imliulian/dsh-zeromem` will be documented in this file.
 
+## [0.2.6] - 2026-12-28
+
+### Fixed & Hardened (GitHub Issue #2 — Full 7-Point Fix)
+- **Message-ID Cursor Persistence (`lib/hooks.mjs`)**:
+  - Replaced in-memory message-count cursors with atomic persisted session cursors (`ingest-cursors.json` beside plugin config, temp-file + rename, fail-open) tracking `lastId`, the last 5 `recentIds`, and `lastTailSha`.
+  - Eliminates full/tail re-extraction after DSH restarts or context compaction, cleanly handling missing/empty/corrupt cursor files, missing IDs, and unwritable paths.
+- **Prefix-Cache-Friendly Tail Injection & Byte-Stable Rendering (`lib/hooks.mjs`)**:
+  - Locked `preStep` auto-recall injection strictly to the end of `decision.messages` with duplicate-injection guard.
+  - Made `formatRecallInjection` deterministically sort hits and evidence segments (without mutating caller arrays) while preserving `occurred_start`, `替代 #N`, sorted `已被 #M 替代`, and `until_expiry` labels so identical hit sets render byte-for-byte identically across turns.
+- **Strict Same-Namespace Auto-Recall, Directory Exclusion & Injection Cap (`lib/hooks.mjs`, `lib/strip.mjs`, `lib/config.mjs`)**:
+  - Changed `autoRecallCrossNamespace` default to `false` (empty when the active namespace has no matches, eliminating cross-workspace bleed between coding and roleplay/other sessions).
+  - Added `excludeCwds` (`ZEROMEM_EXCLUDE_CWDS`, supporting folder names, path prefixes, globs, and `/regex/flags`, excluding both auto-recall and auto-remember) and `recallMaxChars` (`ZEROMEM_RECALL_MAX_CHARS`, default `2400`) hard character cap.
+- **Dual-Threshold Windowing & Fragmented Chatter Skip (`lib/contracts.mjs`, `lib/memory.mjs`, `lib/config.mjs`)**:
+  - Added segment-count cap `maxWindowSegments` (default `40`, `ZEROMEM_MAX_WINDOW_SEGMENTS`) to `windowSegments` alongside token budgets so 100+ short turns are never packed into one 4B window.
+  - Added `isFragmentedChatterWindow` (`skipChatterWindows: true`, `chatterMinAvgChars: 15`): ultra-short pure-ack/chatter windows without technical anchors still archive raw segments while skipping LLM extraction (`skipped_chatter_windows`).
+- **Three-Layer Host/Plugin Injection Stripping & Synthetic Assistant Guard (`lib/strip.mjs`, `lib/hooks.mjs`, `lib/config.mjs`)**:
+  - Filters event-level synthetic messages tagged with `plugin:*` / `system` / `ephemeral` / `injected`.
+  - Added built-in `DEFAULT_STRIP_RULES` (ZeroMem/SelfAmber blocks, XML system/plugin context tags, host background notices, channel `chatId` headers, `[状态·...]` blocks) plus user-extensible `stripRules` (literals, `/regex/flags`, or structured `strip`/`drop` rules, fail-open on bad regexes) and `looksLikeInjectedAssistantTurn` (`filterInjectedAssistant: true`) to prevent assistant-labelled plugin status/writing-prompt blocks from polluting memory.
+- **In-Place Fact Errata Side Table & Pre-Strip Raw-Hash Dedup (`lib/store.mjs`, `lib/memory.mjs`, `lib/tools.mjs`, `lib/web.mjs`, `bin/dsh-zeromem.mjs`, `assets/panel.js`)**:
+  - Added lazy independent side tables `fact_revisions` and `document_raw_hashes` (100% SQLite v1 schema parity with Python `zeromem` — core tables, `APP_FORMAT_ID`, `schema_version = 1`, and `SCHEMA_SIG` remain completely untouched).
+  - Implemented `updateFactText` (preserving `fact_id`, `doc_id`, `evidence_ids`, and `fact_supersessions` lineage while atomically rebuilding `facts_fts` and recording history), `listFactRevisions`, and `rollbackFactRevision`, exposed via native tool `zeromem_update_fact`, CLI (`edit` / `revisions` / `rollback`), Web API (`/dsh-zeromem/api/fact/{update,revisions,rollback}`), and inline diff editing/rollback in the workbench.
+  - Added pre-strip `raw_sha256` dedup lookup so updating `stripRules` never causes historical documents to re-ingest as duplicates.
+- **Observable `pass_fallback`, Larger Admission Budget, Truncated-JSON Salvage & Strict Mode (`lib/contracts.mjs`, `lib/memory.mjs`, `lib/store.mjs`, `lib/tools.mjs`, `bin/dsh-zeromem.mjs`, `assets/panel.js`)**:
+  - Raised default admission `admitNumPredict` from `768` to `1536` (`ZEROMEM_ADMIT_NUM_PREDICT`) and added `salvageTruncatedVerdicts` to recover complete verdict slots from truncated admission JSON.
+  - Exposed explicit `pass_fallback` counts and badges across `remember()`, `stats()`, CLI, native tools, and workbench cards, and added optional `strictAdmission` (`ZEROMEM_STRICT_ADMISSION`) to hold unverified items instead of silently admitting on admission failure.
+
 ## [0.2.5] - 2026-12-24
 
 ### Upgraded
